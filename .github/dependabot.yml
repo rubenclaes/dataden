@@ -1,0 +1,12 @@
+# Keeps the pinned GitHub Actions in .github/workflows current: one grouped PR a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7   # wait a week after a release before proposing it
+    groups:
+      actions:
+        patterns: ["*"]

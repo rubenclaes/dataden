@@ -8,17 +8,30 @@ on:
   schedule:
     - cron: "0 6 * * 1"   # weekly: catch upstream breakage (Homebrew, Microsoft repos) before a colleague does
 
+# The token can only read the repo: no job here writes anything back to GitHub.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to a commit (tags can be moved); Dependabot keeps the pins current.
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: shellcheck
         run: shellcheck bootstrap.sh install.sh bin/dataden dotfiles/git-hook lib/*.sh tests/*.sh tests/try/*.sh docs/*.sh
       - name: zsh syntax
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid
-        run: jq -e . vscode/machine-settings.json vscode/mcp-config.json dotfiles/dataden.omp.json >/dev/null
+        run: jq -e . vscode/machine-settings.json vscode/mcp-config.json dotfiles/dataden.omp.json docs/org-example/mcp-config.json >/dev/null
       - name: dataden pulsar against a fake Pulsar admin API
         run: bash tests/pulsar-test.sh
 
@@ -26,14 +39,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install via bootstrap.sh on a clean Ubuntu 24.04 container, then re-run
         run: docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
 
   powershell:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Parse Windows scripts
         shell: pwsh
         run: |
