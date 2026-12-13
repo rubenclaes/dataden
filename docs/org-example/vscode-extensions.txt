@@ -1,0 +1,2 @@
+# Extra VS Code extensions, one per line.
+# hediet.vscode-drawio

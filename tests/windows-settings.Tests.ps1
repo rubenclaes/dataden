@@ -71,6 +71,14 @@ try {
     Set-Content $vs ''
     Assert ((Set-VSCodeTerminalFont $vs $face) -eq 'set') 'VS Code: empty file handled'
 
+    # 7b. Telemetry settings: added when missing, the user's own value is kept.
+    Set-Content $vs '{ "telemetry.telemetryLevel": "error" }'
+    Assert ((Set-VSCodeSettingsIfMissing $vs @{ 'telemetry.telemetryLevel' = 'off'; 'redhat.telemetry.enabled' = $false }) -eq 'set') 'VS Code: missing settings added'
+    $r = Get-Content $vs -Raw | ConvertFrom-Json
+    Assert ($r.'telemetry.telemetryLevel' -eq 'error') 'VS Code: user telemetry choice kept'
+    Assert ($r.'redhat.telemetry.enabled' -eq $false) 'VS Code: false written as a value, not skipped'
+    Assert ((Set-VSCodeSettingsIfMissing $vs @{ 'redhat.telemetry.enabled' = $false }) -eq 'kept') 'VS Code: existing false counts as set'
+
     # 8. Windows Terminal default profile: Ubuntu replaces a built-in Windows shell.
     $wt4 = Join-Path $tmp 'wt4.json'
     Set-Content $wt4 @'

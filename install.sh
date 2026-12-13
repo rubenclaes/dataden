@@ -11,6 +11,8 @@ source "$DATADEN_HOME/lib/common.sh"
 source "$DATADEN_HOME/lib/logo.sh"
 # shellcheck source=lib/pulsar.sh
 source "$DATADEN_HOME/lib/pulsar.sh"
+# shellcheck source=lib/housekeeping.sh
+source "$DATADEN_HOME/lib/housekeeping.sh"
 
 usage() {
   cat <<EOF
@@ -20,6 +22,8 @@ Usage: ./install.sh [options]
       --dry-run        run the checks and questions, show the plan, change nothing
       --skip-vscode    don't install VS Code extensions or settings
       --no-windows     don't run the Windows-side setup (font, VS Code WSL extension)
+      --org SOURCE     company settings: a git URL or folder with org.conf and friends
+                       (see docs/org-example). Remembered for later updates.
   -h, --help           show this help
 EOF
 }
@@ -28,6 +32,7 @@ ASSUME_YES=0
 DRY_RUN=0
 SKIP_VSCODE=0
 NO_WINDOWS=0
+NEW_ORG=${DATADEN_ORG:-}
 while [[ $# -gt 0 ]]; do
   case "$1" in
     # Profiles are gone (everything is installed); accepted so old scripts keep working.
@@ -37,6 +42,8 @@ while [[ $# -gt 0 ]]; do
     --dry-run)    DRY_RUN=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
     --no-windows) NO_WINDOWS=1; shift ;;
+    --org)        NEW_ORG=${2:?--org needs a git URL or folder}; shift 2 ;;
+    --org=*)      NEW_ORG=${1#*=}; shift ;;
     -h|--help)    usage; exit 0 ;;
     *) usage; die "Unknown option: $1" ;;
   esac
@@ -76,6 +83,7 @@ trap on_error ERR
 
 declare -A STAGE_TITLE=(
   [step_apt]="Ubuntu packages and updates"
+  [step_org]="Company settings"
   [step_azure]="Azure CLI and Atlassian CLI"
   [step_brew]="Command-line tools (Homebrew)"
   [step_dotfiles]="Shell, git, Pulsar and MCP settings"
@@ -185,7 +193,8 @@ get_sudo() {
 }
 
 apt_install() {
-  run_quiet "Installing Ubuntu packages" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
+  # No "recommended" extras: xdg-utils alone would otherwise pull in a desktop's worth of packages.
+  run_quiet "Installing Ubuntu packages" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
 }
 
 step_apt() {
@@ -198,6 +207,56 @@ step_apt() {
   local n
   n=$(grep -oE '^[0-9]+ upgraded' "$LAST_OUTPUT" | cut -d' ' -f1 || true)
   if [[ ${n:-0} -gt 0 ]]; then ok "Ubuntu: $n package(s) updated"; else ok "Ubuntu packages up to date"; fi
+}
+
+# Company settings: fetch them (git URL or folder), then apply what has to come early: company
+# certificates (so downloads work behind a TLS-inspecting proxy), extra Ubuntu packages and WSL defaults.
+step_org() {
+  stage
+  local src
+  src=$(head -n 1 "$ORG_SOURCE_FILE")
+  if [[ -d $src ]]; then
+    rm -rf "$ORG_DIR.new" && cp -a "$src" "$ORG_DIR.new" && rm -rf "$ORG_DIR" && mv "$ORG_DIR.new" "$ORG_DIR"
+  elif [[ -d $ORG_DIR/.git ]] && [[ $(git -C "$ORG_DIR" remote get-url origin 2>/dev/null) == "$src" ]]; then
+    run_quiet --soft "Updating company settings" env GIT_TERMINAL_PROMPT=0 git -C "$ORG_DIR" pull --ff-only ||
+      warn "Could not update the company settings; using the last ones"
+  else
+    rm -rf "$ORG_DIR"
+    if ! run_quiet --soft "Downloading company settings" git clone --depth 1 "$src" "$ORG_DIR"; then
+      warn "Could not download the company settings from $src"
+      info "Private repo? Sign in first (dataden login github), then run: dataden update"
+      return 0
+    fi
+  fi
+  org_load
+  ok "Company settings: ${ORG_NAME:-$(basename "$src" .git)}"
+
+  if compgen -G "$ORG_DIR/certs/*.crt" >/dev/null || compgen -G "$ORG_DIR/certs/*.pem" >/dev/null; then
+    local bundle
+    bundle=$(mktemp)
+    local f
+    for f in "$ORG_DIR"/certs/*.crt "$ORG_DIR"/certs/*.pem; do
+      if [[ -f $f ]]; then cat "$f"; fi
+    done >"$bundle"
+    "$DATADEN_HOME/bin/dataden" certs --from "$bundle" || warn "Could not add the company certificates"
+    rm -f "$bundle"
+  fi
+  if [[ -s $ORG_DIR/apt.txt ]]; then
+    local pkgs=()
+    mapfile -t pkgs < <(read_list "$ORG_DIR/apt.txt")
+    if ((${#pkgs[@]})); then apt_install "${pkgs[@]}" && ok "Company packages: ${pkgs[*]}"; fi
+  fi
+  # WSL defaults, only where the user hasn't chosen anything.
+  local conf
+  conf=$(wslconfig_path)
+  if [[ -n $conf ]]; then
+    if [[ -n $ORG_WSL_MEMORY && -z $(wslconfig_get "$conf" memory) ]]; then
+      wslconfig_set "$conf" memory "$ORG_WSL_MEMORY" && ok "WSL memory limit: $ORG_WSL_MEMORY (after: wsl --shutdown)"
+    fi
+    if [[ -n $ORG_WSL_NETWORKING && -z $(wslconfig_get "$conf" networkingMode) ]]; then
+      wslconfig_set "$conf" networkingMode "$ORG_WSL_NETWORKING" && ok "WSL networking: $ORG_WSL_NETWORKING (after: wsl --shutdown)"
+    fi
+  fi
 }
 
 step_azure() {
@@ -233,6 +292,7 @@ step_brew() {
   export HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
   run_quiet --soft "Refreshing Homebrew" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
   brew_bundle "$DATADEN_HOME/packages/Brewfile"
+  if [[ -f $ORG_DIR/Brewfile ]]; then brew_bundle "$ORG_DIR/Brewfile"; fi
   run_quiet --soft "Tidying up old versions" brew cleanup || true
 
   # Company certificates (dataden certs): pick up new ones from Windows, and re-add them to Java after an upgrade.
@@ -240,14 +300,6 @@ step_brew() {
     "$DATADEN_HOME/bin/dataden" certs --refresh || warn "Could not refresh company certificates. Run: dataden certs"
   fi
 
-  # The AsyncAPI CLI sends anonymous usage data by default. CI=true keeps the opt-out itself from reporting.
-  if have asyncapi && ! asyncapi_tracking_off; then
-    if run_quiet --soft "Turning off AsyncAPI usage tracking" env CI=true asyncapi config analytics --disable && asyncapi_tracking_off; then
-      ok "AsyncAPI usage tracking turned off"
-    else
-      warn "Could not turn off AsyncAPI usage tracking. Run: CI=true asyncapi config analytics --disable"
-    fi
-  fi
 }
 
 # Install/upgrade one Brewfile and report only what changed.
@@ -341,6 +393,35 @@ step_dotfiles() {
 
   setup_git_hooks
   setup_mcp
+  setup_privacy
+}
+
+# Usage tracking off in every tool that has it, in the tool's own settings. Safe to repeat.
+setup_privacy() {
+  if have brew; then brew analytics off >/dev/null 2>&1 || true; fi
+  if have gh; then gh config set telemetry disabled >/dev/null 2>&1 || true; fi
+  if have az; then az config set core.collect_telemetry=false --only-show-errors >/dev/null 2>&1 || true; fi
+  if have go; then go telemetry off >/dev/null 2>&1 || true; fi
+  # CI=true keeps the AsyncAPI opt-out itself from reporting.
+  if have asyncapi && ! asyncapi_tracking_off; then env CI=true asyncapi config analytics --disable >/dev/null 2>&1 || true; fi
+  if have claude || [[ -d $HOME/.claude ]]; then
+    local f="$HOME/.claude/settings.json" merged
+    mkdir -p "$HOME/.claude"
+    [[ -s $f ]] || echo '{}' >"$f"
+    # Telemetry, error reports and /feedback uploads off; the user's own env entries win.
+    if merged=$(jq '.env = ({"DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "DISABLE_FEEDBACK_COMMAND": "1"} + (.env // {}))' "$f" 2>/dev/null); then
+      printf '%s\n' "$merged" >"$f"
+    else
+      warn "Left $(tilde "$f") alone (not plain JSON)"
+    fi
+  fi
+  local still
+  still=$(tracking_on | paste -sd, - | sed 's/,/, /g')
+  if [[ -z $still ]]; then
+    ok "Usage tracking off (Homebrew, GitHub CLI, Copilot CLI, Azure CLI, Go, AsyncAPI, Claude Code)"
+  else
+    warn "Usage tracking still on for: $still"
+  fi
 }
 
 # Every hook name git uses on a workstation. reference-transaction and fsmonitor-watchman are left
@@ -367,7 +448,8 @@ setup_git_hooks() {
 # MCP servers for AI agents in WSL (Copilot in VS Code, Copilot CLI and Claude Code), from
 # vscode/mcp-config.json. Each server is added once: remove one and later updates leave it out.
 setup_mcp() {
-  local defaults="$DATADEN_HOME/vscode/mcp-config.json" config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"
+  local defaults config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"
+  defaults=$(mcp_defaults)
   local seen="$STATE_DIR/mcp-servers-added" name new=() server=() configured
   touch "$seen"
   while IFS= read -r name; do
@@ -434,7 +516,7 @@ step_vscode() {
   fi
   local installed want ext added=() failed=()
   installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
-  want=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$DATADEN_HOME/packages/vscode-extensions.txt" | tr '[:upper:]' '[:lower:]' | sort -u)
+  want=$(wanted_extensions)
   for ext in $want; do
     if ! grep -qxF "$ext" <<<"$installed"; then
       if run_quiet --soft "Installing extension $ext" code --install-extension "$ext" --force; then
@@ -512,8 +594,12 @@ NEXT
 
 check_system
 interview
+if [[ -d $NEW_ORG ]]; then NEW_ORG=$(cd "$NEW_ORG" && pwd); fi   # a folder: remember where it is
+if [[ -n $NEW_ORG && $DRY_RUN -eq 0 ]]; then mkdir -p "$STATE_DIR" && printf '%s\n' "$NEW_ORG" >"$ORG_SOURCE_FILE"; fi
 
-STAGES=(step_apt step_azure step_brew step_dotfiles step_ohmyzsh)   # dotfiles before oh-my-zsh, so its installer keeps our ~/.zshrc
+STAGES=(step_apt)
+if [[ -n $NEW_ORG || -s $ORG_SOURCE_FILE ]]; then STAGES+=(step_org); fi   # before Homebrew: company certificates first
+STAGES+=(step_azure step_brew step_dotfiles step_ohmyzsh)   # dotfiles before oh-my-zsh, so its installer keeps our ~/.zshrc
 if [[ $DO_WINDOWS -eq 1 ]]; then STAGES+=(step_windows); fi
 if [[ $SKIP_VSCODE -eq 0 ]]; then STAGES+=(step_vscode); fi
 STAGE_TOTAL=${#STAGES[@]}

@@ -28,6 +28,47 @@ if [[ -z ${BROWSER:-} ]] && is_wsl && command -v wslview >/dev/null 2>&1; then e
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 
+# Company settings (dataden install --org SOURCE): a git repo or folder, copied here on every update.
+ORG_DIR="$STATE_DIR/org"
+ORG_SOURCE_FILE="$STATE_DIR/org-source"
+
+# Reads $ORG_DIR/org.conf into ORG_* variables. Only known keys, values taken literally: the file is
+# parsed, never run.
+ORG_NAME="" ORG_ATLASSIAN_SITE="" ORG_GITHUB_HOST="" ORG_PULSAR_ADMIN_URL="" ORG_WSL_MEMORY="" ORG_WSL_NETWORKING="" ORG_NET_CHECKS=""
+org_load() {
+  local key val
+  [[ -f $ORG_DIR/org.conf ]] || return 0
+  while IFS='=' read -r key val; do
+    key=${key//[[:space:]]/}
+    val=${val%$'\r'}
+    val=${val#"${val%%[![:space:]]*}"}
+    val=${val%"${val##*[![:space:]]}"}
+    [[ $val == \"*\" || $val == \'*\' ]] && val=${val:1:${#val}-2}
+    case $key in
+      NAME|ATLASSIAN_SITE|GITHUB_HOST|PULSAR_ADMIN_URL|WSL_MEMORY|WSL_NETWORKING|NET_CHECKS) printf -v "ORG_$key" '%s' "$val" ;;
+    esac
+  done < <(grep -E '^[[:space:]]*[A-Z_]+[[:space:]]*=' "$ORG_DIR/org.conf")
+}
+org_load
+
+# dataden's MCP servers plus the company's (company entries win), as one JSON file; prints its path.
+mcp_defaults() {
+  local out="$STATE_DIR/mcp-defaults.json" org="$ORG_DIR/mcp-config.json"
+  mkdir -p "$STATE_DIR"
+  if [[ -f $org ]]; then
+    jq -s '{mcpServers: ((.[0].mcpServers // {}) + (.[1].mcpServers // {}))}' "$DATADEN_HOME/vscode/mcp-config.json" "$org" >"$out"
+  else
+    cp "$DATADEN_HOME/vscode/mcp-config.json" "$out"
+  fi
+  printf '%s' "$out"
+}
+
+# The VS Code extensions to install: dataden's list plus the company's, lower case, one per line.
+wanted_extensions() {
+  cat "$DATADEN_HOME/packages/vscode-extensions.txt" "$ORG_DIR/vscode-extensions.txt" 2>/dev/null |
+    sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u
+}
+
 LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/install.log"
 LAST_OUTPUT=""   # temp file holding the output of the last run_quiet command
 
@@ -99,6 +140,21 @@ load_brew() {
 }
 
 asyncapi_tracking_off() { grep -q '"analyticsEnabled": *"false"' "${ASYNCAPI_METRICS_CONFIG_PATH:-$HOME/.asyncapi-analytics}" 2>/dev/null; }
+
+# No usage tracking. The same lines are in dotfiles/zshrc; setup_privacy in install.sh also writes each
+# tool's own setting, so it holds outside the terminal too (VS Code tasks, scripts).
+export DO_NOT_TRACK=1 HOMEBREW_NO_ANALYTICS=1 GH_TELEMETRY=false COPILOT_TELEMETRY_DISABLED=true AZURE_CORE_COLLECT_TELEMETRY=false
+
+# Prints the tools whose own tracking setting is still on (empty: all off).
+tracking_on() {
+  if have brew && ! brew analytics state 2>/dev/null | grep -q disabled; then echo Homebrew; fi
+  if have gh && [[ $(gh config get telemetry 2>/dev/null) != disabled ]]; then echo "GitHub CLI"; fi
+  if have az && ! grep -qiE '^[[:space:]]*collect_telemetry[[:space:]]*=[[:space:]]*(false|no|off|0)' "$HOME/.azure/config" 2>/dev/null; then echo "Azure CLI"; fi
+  if have go && [[ $(go telemetry 2>/dev/null) != off ]]; then echo Go; fi
+  if have asyncapi && ! asyncapi_tracking_off; then echo AsyncAPI; fi
+  if have claude && ! jq -e '.env.DISABLE_TELEMETRY' "$HOME/.claude/settings.json" >/dev/null 2>&1; then echo "Claude Code"; fi
+  return 0
+}
 
 # Windows %USERPROFILE% as a Linux path, empty when not on WSL.
 windows_home() {

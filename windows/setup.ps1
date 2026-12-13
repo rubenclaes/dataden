@@ -121,6 +121,17 @@ if (-not $SkipFont) {
     Write-Host "`n    Close and reopen Windows Terminal and VS Code to see the icons."
 }
 
+# --- Usage tracking off: VS Code (and its Red Hat extensions), PowerShell 7 -----------------
+Step 'Usage tracking off'
+$vsTracking = @{ 'telemetry.telemetryLevel' = 'off'; 'redhat.telemetry.enabled' = $false }
+switch (Set-VSCodeSettingsIfMissing (Join-Path $env:APPDATA 'Code\User\settings.json') $vsTracking) {
+    'set'    { Ok 'VS Code: telemetry off' }
+    'kept'   { Ok 'VS Code: kept your telemetry settings' }
+    default  { Warn "VS Code: set it by hand: Ctrl+, > search 'telemetry' > Telemetry Level > off" }
+}
+[Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '1', 'User')
+Ok 'PowerShell 7: telemetry off'
+
 # --- Ubuntu as the Windows Terminal default -----------------------------------------------
 if ($Distro) {
     Step "Windows Terminal: $Distro as the default"

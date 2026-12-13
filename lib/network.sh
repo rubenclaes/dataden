@@ -41,7 +41,16 @@ cmd_net() {
     # shellcheck disable=SC1090
     PULSAR_ADMIN_URL=$(source "$PULSAR_CONF"; printf '%s' "${PULSAR_ADMIN_URL:-}")
   fi
+  PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-$ORG_PULSAR_ADMIN_URL}
   [[ -z ${PULSAR_ADMIN_URL:-} ]] || checks+=("Pulsar admin API|${PULSAR_ADMIN_URL%/}/admin/v2/clusters")
+  # Company hosts and checks from org.conf (NET_CHECKS: "Name|https://url;Name|https://url").
+  [[ -z $ORG_GITHUB_HOST ]] || checks+=("GitHub Enterprise|https://$ORG_GITHUB_HOST")
+  [[ -z $ORG_ATLASSIAN_SITE ]] || checks+=("Your Atlassian site|https://$ORG_ATLASSIAN_SITE")
+  local extra
+  if [[ -n $ORG_NET_CHECKS ]]; then
+    IFS=';' read -ra extra <<<"$ORG_NET_CHECKS"
+    for i in "${extra[@]}"; do [[ $i == *'|http'* ]] && checks+=("$i"); done
+  fi
 
   step "Network check"
   tmp=$(mktemp -d)

@@ -1,6 +1,7 @@
 {
   "terminal.integrated.defaultProfile.linux": "zsh",
   "files.eol": "\n",
+  "redhat.telemetry.enabled": false,
   "editor.minimap.enabled": false,
   "editor.fontLigatures": true,
   "diffEditor.ignoreTrimWhitespace": false,

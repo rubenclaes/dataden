@@ -180,6 +180,53 @@ says 'Commit stopped' cat /tmp/leak.log
 git -C "$repo" commit -qm 'on purpose' --no-verify
 rm -rf "$repo"
 
+# Usage tracking is off in every tool's own settings.
+says 'disabled' brew analytics state
+[[ $(gh config get telemetry) == disabled ]]
+grep -qiE '^collect_telemetry *= *false' ~/.azure/config
+[[ $(go telemetry) == off ]]
+jq -e '.env.DISABLE_TELEMETRY' ~/.claude/settings.json >/dev/null
+says 'Usage tracking off' dataden doctor
+
+# Company settings (--org): every kind of file is applied, and org.conf is read, never run.
+org=$(mktemp -d)
+mkdir -p "$org/certs"
+cat >"$org/org.conf" <<'EOF'
+NAME="Contoso Test"
+ATLASSIAN_SITE=contoso-test.atlassian.net
+PULSAR_ADMIN_URL=http://127.0.0.1:9
+NET_CHECKS="Example site|https://example.com"
+EVIL=$(touch /tmp/org-conf-ran)
+touch /tmp/org-conf-ran
+EOF
+echo 'brew "hello"' >"$org/Brewfile"
+echo figlet >"$org/apt.txt"
+jq -n '{mcpServers: {"contoso-docs": {type: "http", url: "https://mcp.contoso-test.invalid/mcp", tools: ["*"]}}}' >"$org/mcp-config.json"
+printf '[extend]\nuseDefault = true\n\n[[rules]]\nid = "contoso-api-key"\nregex = %s\nkeywords = ["cts-"]\n' \
+  "'''CTS-[0-9a-f]{32}'''" >"$org/gitleaks.toml"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$org/certs/contoso.crt" -days 2 \
+  -subj '/CN=Contoso Org Root CA' -addext basicConstraints=critical,CA:TRUE 2>/dev/null
+./install.sh --yes --org "$org" >/tmp/org.log
+says 'Company settings: Contoso Test' cat /tmp/org.log
+[[ ! -e /tmp/org-conf-ran ]]
+command -v hello >/dev/null && command -v figlet >/dev/null
+jq -e '.mcpServers["contoso-docs"]' ~/.copilot/mcp-config.json >/dev/null
+says 'Contoso Org Root CA' dataden certs --list
+dataden net >/tmp/net.log 2>&1 || true
+says 'contoso-test.atlassian.net' cat /tmp/net.log
+says 'Example site' cat /tmp/net.log
+says 'Company settings: Contoso Test' dataden doctor
+says '127.0.0.1:9' dataden pulsar topics acme/events   # the company Pulsar URL is the default
+repo=$(mktemp -d)
+git -C "$repo" init -q
+echo "key = CTS-$(openssl rand -hex 16)" >"$repo/app.conf"
+git -C "$repo" add app.conf
+if git -C "$repo" commit -qm leak 2>/tmp/leak.log; then echo 'company secret pattern not applied'; exit 1; fi
+says 'contoso-api-key' cat /tmp/leak.log
+./install.sh --yes >/tmp/org.log   # remembered for later updates
+says 'Company settings: Contoso Test' cat /tmp/org.log
+rm -rf "$org" "$repo"
+
 # Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
 jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&
   mv /tmp/mcp.json ~/.copilot/mcp-config.json

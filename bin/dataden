@@ -135,9 +135,11 @@ cmd_doctor() {
   suggest "Commits checked for secrets"      'have gitleaks && [[ $(git config --global core.hooksPath) == "$STATE_DIR/git-hooks" ]]' \
                                              'run: dataden update'
   check "AsyncAPI CLI and vacuum"            'have asyncapi && have vacuum'
-  suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
   check "Azure CLI"                          'have az'
   check "Node, Java 21 and Go"               'have node && have go && [[ -x $HOMEBREW_PREFIX/opt/openjdk@21/bin/java ]]'
+  local tracking
+  tracking=$(tracking_on | paste -sd, - | sed 's/,/, /g')
+  suggest "Usage tracking off"               '[[ -z $tracking ]]' "still on for ${tracking}; run: dataden update"
   section "AI"
   check "Claude Code"                        'have claude'
   check "GitHub Copilot CLI"                 'have copilot'
@@ -151,6 +153,10 @@ cmd_doctor() {
       suggest "All VS Code extensions installed" '[[ -z $missing ]]' "missing: ${missing}- run dataden update"
     fi
     suggest "Nerd Font installed on Windows" 'nerd_font_installed' 'run: dataden windows'
+  fi
+  if [[ -s $ORG_SOURCE_FILE ]]; then
+    section "Company"
+    suggest "Company settings: ${ORG_NAME:-$(head -n 1 "$ORG_SOURCE_FILE")}" '[[ -d $ORG_DIR ]]' 'sign in (dataden login github), then: dataden update'
   fi
   section "Connections"
   optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden pulsar setup'
@@ -175,7 +181,7 @@ cmd_doctor() {
 
 missing_extensions() {
   comm -23 \
-    <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$DATADEN_HOME/packages/vscode-extensions.txt" | tr '[:upper:]' '[:lower:]' | sort -u) \
+    <(wanted_extensions) \
     <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)
 }
 
@@ -199,7 +205,8 @@ cmd_windows() {
 
 # Remove the MCP servers dataden added, but only entries that still match dataden's defaults.
 uninstall_mcp() {
-  local config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json" defaults="$DATADEN_HOME/vscode/mcp-config.json"
+  local config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json" defaults
+  defaults=$(mcp_defaults)
   local seen="$STATE_DIR/mcp-servers-added" names removed name kept
   [[ -s $seen && -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
   names=$(jq -R . "$seen" | jq -s .)

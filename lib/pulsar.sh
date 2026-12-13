@@ -26,6 +26,7 @@ pulsar_load() {
     # shellcheck disable=SC1090
     source "$PULSAR_CONF"
   fi
+  PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-$ORG_PULSAR_ADMIN_URL}   # the company default, until you set your own
   [[ -n ${PULSAR_ADMIN_URL:-} ]] || die "No Pulsar connection yet. Run: dataden pulsar setup"
   PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL%/}
 }
@@ -82,7 +83,7 @@ pulsar_partitions() {   # number of partitions, 0 when not partitioned
 
 # Ask for the connection details; sets PULSAR_NEW_URL and PULSAR_NEW_TOKEN (nothing is saved).
 pulsar_prompt() {
-  local current=""
+  local current=$ORG_PULSAR_ADMIN_URL
   if [[ -f $PULSAR_CONF ]]; then current=$(sed -n 's/^PULSAR_ADMIN_URL=//p' "$PULSAR_CONF" | tr -d "'\""); fi
   while true; do
     read -rp "    Pulsar admin URL (e.g. https://pulsar.example.com:8443)${current:+ [$current]}: " PULSAR_NEW_URL

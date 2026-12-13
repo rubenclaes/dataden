@@ -45,19 +45,29 @@ function Set-WindowsTerminalFont([string]$Path, [string]$Face) {
     return 'set'
 }
 
-function Set-VSCodeTerminalFont([string]$Path, [string]$Face) {
-    $key = 'terminal.integrated.fontFamily'
+# Sets VS Code user settings that the user hasn't set yet. $Settings: hashtable of key -> value.
+# Returns 'set' (something written), 'kept' (all already set) or 'manual'.
+function Set-VSCodeSettingsIfMissing([string]$Path, [hashtable]$Settings) {
     if (-not (Test-Path $Path)) {
         New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
-        Write-JsonWithBackup $Path ([pscustomobject]@{ $key = $Face })
+        Write-JsonWithBackup $Path ([pscustomobject]$Settings)
         return 'set'
     }
     try { $s = Read-JsonLoose $Path } catch { return 'manual' }
     if ($null -eq $s) { $s = [pscustomobject]@{} }                          # empty file
-    if (Get-Prop $s $key) { return 'kept' }
-    $s | Add-Member -NotePropertyName $key -NotePropertyValue $Face -Force
+    $changed = $false
+    foreach ($key in $Settings.Keys) {
+        if ($null -ne $s.PSObject.Properties[$key]) { continue }           # the user's own value wins
+        $s | Add-Member -NotePropertyName $key -NotePropertyValue $Settings[$key] -Force
+        $changed = $true
+    }
+    if (-not $changed) { return 'kept' }
     Write-JsonWithBackup $Path $s
     return 'set'
+}
+
+function Set-VSCodeTerminalFont([string]$Path, [string]$Face) {
+    return Set-VSCodeSettingsIfMissing $Path @{ 'terminal.integrated.fontFamily' = $Face }
 }
 
 # All Windows Terminal settings files present (Store, Preview, unpackaged installs).

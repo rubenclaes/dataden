@@ -21,6 +21,8 @@ In **Ubuntu** (takes about 10 minutes; add `-s -- --dry-run` after `bash` to pre
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
+For your team's settings (Jira site, certificates, extra tools), add `-s -- --org <git URL>`: see [docs/org-example](docs/org-example).
+
 ## What's installed
 
 - **Data:** DuckDB, SQLite, Python with uv, `csvlens`, `jq`, `yq`
@@ -89,4 +91,5 @@ curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.s
 
 - Keep projects in `~/…`, not on `C:`: it's much faster.
 - Your own shell settings go in `~/.zshrc.local`; updates never touch it.
+- Usage tracking is off in every tool that has it: Homebrew, GitHub CLI, Copilot, Azure CLI, Go, AsyncAPI, Claude Code, VS Code.
 - Something not working? `dataden doctor`, then `dataden net`.

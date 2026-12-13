@@ -5,7 +5,11 @@
 #    similar tools keep working.
 hook=${0##*/}
 if [[ $hook == pre-commit ]] && command -v gitleaks >/dev/null 2>&1; then
-  if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose --log-level error >&2; then
+  # Company rules (dataden --org) extend gitleaks' own; see docs/org-example/gitleaks.toml.
+  rules="${XDG_CONFIG_HOME:-$HOME/.config}/dataden/org/gitleaks.toml"
+  config=()
+  if [[ -f $rules ]]; then config=(--config "$rules"); fi
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose --log-level error "${config[@]}" >&2; then
     red='' off=''
     if [[ -t 2 ]]; then red=$'\e[31m' off=$'\e[0m'; fi
     printf '\n%s✗ Commit stopped: this looks like a password, token or key (see above).%s\n' "$red" "$off" >&2

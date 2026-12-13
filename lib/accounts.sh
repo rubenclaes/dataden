@@ -40,7 +40,8 @@ atlassian_token_login() {
   info "1. Create an API token (opening $url)"
   { have wslview && wslview "$url"; } >/dev/null 2>&1 || { have xdg-open && xdg-open "$url"; } >/dev/null 2>&1 || true
   info "   Click \"Create API token\", give it a name, and copy it."
-  read -rp "    2. Your Atlassian site (e.g. yourcompany.atlassian.net): " site
+  read -rp "    2. Your Atlassian site${ORG_ATLASSIAN_SITE:+ [$ORG_ATLASSIAN_SITE]} (e.g. yourcompany.atlassian.net): " site
+  site=${site:-$ORG_ATLASSIAN_SITE}
   site=${site#*://}
   site=${site%%/*}
   if [[ $site != *.atlassian.net ]]; then
@@ -61,7 +62,11 @@ login_run() {
   case $1 in
     github)
       have gh || die "The GitHub CLI is missing. Run: dataden update"
-      gh auth login --git-protocol https   # asks github.com or GitHub Enterprise, then opens the browser
+      if [[ -n $ORG_GITHUB_HOST ]]; then
+        gh auth login --hostname "$ORG_GITHUB_HOST" --git-protocol https --web
+      else
+        gh auth login --git-protocol https   # asks github.com or GitHub Enterprise, then opens the browser
+      fi
       gh auth setup-git >/dev/null 2>&1 || true ;;
     azure)
       have az || die "The Azure CLI is missing. Run: dataden update"
