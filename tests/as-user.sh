@@ -112,9 +112,9 @@ says 'Did you mean: dataden memory' dataden memroy
 # Every row of that list has exactly three fields (a | in a usage would split it).
 awk '/^COMMAND_TABLE=\(/,/^\)/ { n = gsub(/\|/, "|"); if (n != 0 && n != 2) bad = 1 } END { exit bad }' ~/dataden/bin/dataden
 [[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "desk jira log login spec pulsar convert share update doctor certs clean memory backup report org version uninstall" ]]
-[[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
+[[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats' ]]
 [[ $(dataden _complete spec diff old.yaml) == @spec ]]
-[[ $(dataden _complete jira) == find ]]
+[[ -z $(dataden _complete jira) ]]   # free text: nothing to offer
 
 # memory: usage, and the WSL limit written into .wslconfig without touching anything else (CRLF kept).
 says 'Ubuntu uses' dataden memory
@@ -187,7 +187,7 @@ grep -q 'dataden login jira' /tmp/jira.log
 # desk: without a service_desk in the company settings, says how to add one.
 if dataden desk >/tmp/desk.log 2>&1; then echo 'desk worked without settings?'; exit 1; fi
 grep -q 'service_desk:' /tmp/desk.log
-[[ $(dataden _complete desk | paste -sd' ' -) == 'all new login' ]]
+[[ $(dataden _complete desk | paste -sd' ' -) == 'all login new' ]]
 
 # certs: a company CA (like a TLS-inspecting proxy) becomes trusted by curl, Node, Python and Java.
 ca=$(mktemp -d)

@@ -37,7 +37,7 @@ trap on_exit EXIT
 # is a plain word (spec check), Tab offers those subcommands first.
 COMMAND_TABLE=(
   "Your work"
-  "desk|your open service desk requests (all: also your team's)|all new login"
+  "desk|your open service desk requests (all: also your team's)|all login"
   "desk ESD-123|one request with its replies; reply with: comment \"...\"|"
   "desk new [TEXT]|create a service desk request, without opening the portal|"
   "jira [KEY-123/TEXT]|your open Jira work items, one of them, or a search|"
