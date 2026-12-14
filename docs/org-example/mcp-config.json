@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "contoso-docs": {
-      "type": "http",
-      "url": "https://mcp.contoso.com/docs",
-      "tools": ["*"]
-    }
-  }
-}

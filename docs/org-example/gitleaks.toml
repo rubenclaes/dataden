@@ -1,9 +1,0 @@
-# Extra secret patterns for the commit check. Keeps all of gitleaks' own rules.
-[extend]
-useDefault = true
-
-[[rules]]
-id = "contoso-api-key"
-description = "Contoso internal API key"
-regex = '''CTS-[0-9a-f]{32}'''
-keywords = ["cts-"]
