@@ -77,21 +77,27 @@ for Excel.
 the Pulsar connection: `dataden login`. WSL's memory limit: `dataden memory 8GB`.
 
 **For your team:** the Jira site, Pulsar URL, extra tools and VS Code extensions, AI (MCP) servers
-and company certificates, set once for everyone.
+and company certificates, set once for everyone in one small file per company:
+
+```yaml
+name: Contoso
+atlassian_site: contoso.atlassian.net
+pulsar_url: https://pulsar.contoso.com:8443
+brew: [kcat]
+vscode_extensions: [hediet.vscode-drawio]
+```
 
 ```bash
 dataden org use <git URL>    # your team has settings: use them
-dataden org new              # or start them, in ~/dataden-org
+dataden org new              # or start them, in ~/dataden-settings
 dataden org                  # see what is set, and where to change it
 ```
 
-Working for several clients? Keep one private repo with a folder per client and pick one with
-`#folder`: `dataden org use https://github.com/you/dataden-settings.git#acme`. `dataden org new
-~/dataden-settings/other-client` starts the next one without switching away from the current one.
-
-To change something, edit the file in that folder (each one explains itself) and run
-`dataden update`. Shared through a git repo, a change reaches everyone with their next update.
-An example of every file: [docs/org-example](docs/org-example).
+To change something, edit the file and run `dataden update`. Shared through a private git repo, a
+change reaches everyone with their next update. Working for several clients? Keep one file per
+client in that repo (`acme.yml`, `contoso.yml`) and pick one with `#`:
+`dataden org use https://github.com/you/dataden-settings.git#acme`.
+Every setting, explained: [docs/org-example.yml](docs/org-example.yml).
 
 ## In action
 

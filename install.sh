@@ -225,7 +225,7 @@ step_org() {
   src=$(head -n 1 "$ORG_SOURCE_FILE")
   if [[ -f $src ]]; then
     file=$src
-  elif [[ -d $src ]]; then
+  elif [[ -d $src && ! -d $src/.git ]]; then
     warn "Company settings are one .yml file now, and $(tilde "$src") is a folder"
     info "Example: docs/org-example.yml. Then: dataden org use FILE"
     return 0

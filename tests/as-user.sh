@@ -238,24 +238,28 @@ grep -qiE '^collect_telemetry *= *false' ~/.azure/config
 jq -e '.env.DISABLE_TELEMETRY' ~/.claude/settings.json >/dev/null
 says 'Usage tracking off' dataden doctor
 
-# Company settings (--org): every kind of file is applied, and org.conf is read, never run.
-org=$(mktemp -d)
-mkdir -p "$org/certs"
-cat >"$org/org.conf" <<'EOF'
-NAME="Contoso Test"
-ATLASSIAN_SITE=contoso-test.atlassian.net
-PULSAR_ADMIN_URL=http://127.0.0.1:9
-NET_CHECKS="Example site|https://example.com"
-EVIL=$(touch /tmp/org-conf-ran)
-touch /tmp/org-conf-ran
-EOF
-echo 'brew "hello"' >"$org/Brewfile"
-echo figlet >"$org/apt.txt"
-jq -n '{mcpServers: {"contoso-docs": {type: "http", url: "https://mcp.contoso-test.invalid/mcp", tools: ["*"]}}}' >"$org/mcp-config.json"
-printf '[extend]\nuseDefault = true\n\n[[rules]]\nid = "contoso-api-key"\nregex = %s\nkeywords = ["cts-"]\n' \
-  "'''CTS-[0-9a-f]{32}'''" >"$org/gitleaks.toml"
-openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$org/certs/contoso.crt" -days 2 \
+# Company settings (--org): one .yml file; every setting is applied, and nothing in it is run.
+org=$(mktemp -d)/contoso.yml
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out /tmp/contoso.crt -days 2 \
   -subj '/CN=Contoso Org Root CA' -addext basicConstraints=critical,CA:TRUE 2>/dev/null
+cat >"$org" <<'EOF'
+name: Contoso Test
+atlassian_site: contoso-test.atlassian.net
+pulsar_url: http://127.0.0.1:9
+network_checks:
+  Example site: https://example.com
+  $(touch /tmp/org-conf-ran): https://example.com
+brew: [hello]
+apt: [figlet]
+mcp_servers:
+  contoso-docs: {type: http, url: "https://mcp.contoso-test.invalid/mcp", tools: ["*"]}
+secret_patterns:
+  - id: contoso-api-key
+    regex: 'CTS-[0-9a-f]{32}'
+    keywords: [cts-]
+certificates: |
+EOF
+sed 's/^/  /' /tmp/contoso.crt >>"$org"
 ./install.sh --yes --org "$org" >/tmp/org.log
 says 'Company settings: Contoso Test' cat /tmp/org.log
 [[ ! -e /tmp/org-conf-ran ]]
@@ -277,33 +281,36 @@ if git -C "$repo" commit -qm leak 2>/tmp/leak.log; then echo 'company secret pat
 says 'contoso-api-key' cat /tmp/leak.log
 ./install.sh --yes >/tmp/org.log   # remembered for later updates
 says 'Company settings: Contoso Test' cat /tmp/org.log
-# One git repo with settings for several companies: URL#folder picks one.
+# A mistake in the file is refused with what and where, and the settings in use stay.
+printf 'name: Typo\nbrwe: [kcat]\n' >/tmp/typo.yml
+if dataden org use /tmp/typo.yml >/tmp/org.log 2>&1; then echo 'a typo was accepted'; exit 1; fi
+says 'unknown setting "brwe"' cat /tmp/org.log
+says 'Company settings: Contoso Test' dataden org
+# One git repo with a file per company: URL#name picks name.yml.
 multi=$(mktemp -d)
 git -C "$multi" init -q
-cp -a "$org" "$multi/contoso" && mkdir "$multi/fabrikam" && echo 'NAME="Fabrikam"' >"$multi/fabrikam/org.conf"
+cp "$org" "$multi/contoso.yml" && echo 'name: Fabrikam' >"$multi/fabrikam.yml"
 git -C "$multi" add -A && git -C "$multi" -c user.name=t -c user.email=t@example.invalid commit -qm settings --no-verify
 ./install.sh --yes --org "$multi#fabrikam" >/tmp/org.log
 says 'Company settings: Fabrikam' cat /tmp/org.log
-says 'folder fabrikam' dataden org
+says 'file fabrikam.yml' dataden org
 ./install.sh --yes --org "$multi#nope" >/tmp/org.log
-says 'No folder "nope"' cat /tmp/org.log
-./install.sh --yes --org "$org" >/dev/null   # back to the folder for the checks below
-rm -rf "$multi"
-rm -rf "$org" "$repo"
-# org new starts a folder that parses, with nothing switched on but the name, and uses it.
+says 'No nope.yml' cat /tmp/org.log
+says 'contoso.yml fabrikam.yml' cat /tmp/org.log
+./install.sh --yes --org "$org" >/dev/null   # back to the file for the checks below
+rm -rf "$multi" "$repo" "$(dirname "$org")" /tmp/typo.yml /tmp/contoso.crt
+# org new starts a file in ~/dataden-settings with nothing set but the name, and uses it.
 dataden org remove >/dev/null
-dataden org new /tmp/new-org "New Team" >/dev/null
+dataden org new "New Team" >/dev/null
 says 'Company settings: New Team' dataden org
-[[ -f /tmp/new-org/vscode-extensions.txt && -f /tmp/new-org/Brewfile && -d /tmp/new-org/certs ]]
-[[ $(grep -E '^[A-Z_]+=' /tmp/new-org/org.conf) == 'NAME="New Team"' ]]
-jq -e '.mcpServers == {}' /tmp/new-org/mcp-config.json >/dev/null
+[[ $(grep -vE '^[[:space:]]*(#|$)' ~/dataden-settings/new-team.yml) == 'name: "New Team"' ]]
 # A second one (another client) is started, but doesn't replace the settings in use.
-dataden org new /tmp/other-org "Other Client" >/dev/null
+dataden org new "Other Client" >/dev/null
+[[ -f ~/dataden-settings/other-client.yml ]]
 says 'Company settings: New Team' dataden org
-rm -rf /tmp/other-org
 dataden org remove >/dev/null
 says 'Company settings: none' dataden org
-rm -rf /tmp/new-org
+rm -rf ~/dataden-settings
 
 # Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
 jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&

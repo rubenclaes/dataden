@@ -5,7 +5,7 @@
 #    similar tools keep working.
 hook=${0##*/}
 if [[ $hook == pre-commit ]] && command -v gitleaks >/dev/null 2>&1; then
-  # Company rules (dataden --org) extend gitleaks' own; see docs/org-example/gitleaks.toml.
+  # Company rules (dataden --org) extend gitleaks' own; secret_patterns in docs/org-example.yml.
   rules="${XDG_CONFIG_HOME:-$HOME/.config}/dataden/org/gitleaks.toml"
   config=()
   if [[ -f $rules ]]; then config=(--config "$rules"); fi

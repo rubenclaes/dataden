@@ -2,7 +2,9 @@
 # dataden org: see, start, choose and change company settings: one .yml file per company
 # (see docs/org-example.yml), on disk or in a git repo. Every `dataden update` reads it again.
 
-ORG_KEYS=(NAME ATLASSIAN_SITE GITHUB_HOST PULSAR_ADMIN_URL WSL_MEMORY WSL_NETWORKING NET_CHECKS)
+# Shown as in the file: org.conf name -> settings file key.
+ORG_KEYS=(NAME:name ATLASSIAN_SITE:atlassian_site GITHUB_HOST:github_host PULSAR_ADMIN_URL:pulsar_url
+  WSL_MEMORY:wsl_memory WSL_NETWORKING:wsl_networking NET_CHECKS:network_checks)
 
 org_usage() {
   cat <<EOF
@@ -37,9 +39,10 @@ org_source() { if [[ -s $ORG_SOURCE_FILE ]]; then head -n 1 "$ORG_SOURCE_FILE"; 
 org_use() {
   local src=${1:-}
   [[ -n $src ]] || die "Usage: dataden org use FILE.yml, GIT-URL or GIT-URL#name"
-  if [[ -e $src ]]; then   # a file on disk: check it first, so a mistake shows right away
-    [[ -f $src ]] || die "$(tilde "$src") is a folder. Settings are one .yml file: see docs/org-example.yml"
+  if [[ -f $src ]]; then   # a file on disk: check it first, so a mistake shows right away
     org_convert "$src" "$(mktemp -d)/check" || die "Fix the file, then try again"
+  elif [[ -d $src && ! -d $src/.git ]]; then
+    die "$(tilde "$src") is a folder. Settings are one .yml file: see docs/org-example.yml"
   fi
   cmd_update --org "$src"
 }
@@ -80,14 +83,14 @@ org_show() {
 
   echo
   for key in "${ORG_KEYS[@]}"; do
-    val=ORG_$key
+    val=ORG_${key%%:*}
     val=${!val}
     # NET_CHECKS: just the names ("Name|url;Name|url" -> "Name, Name").
-    [[ $key != NET_CHECKS || -z $val ]] || val=$(tr ';' '\n' <<<"$val" | cut -d'|' -f1 | paste -sd, - | sed 's/,/, /g')
+    [[ $key != NET_CHECKS:* || -z $val ]] || val=$(tr ';' '\n' <<<"$val" | cut -d'|' -f1 | paste -sd, - | sed 's/,/, /g')
     if [[ -n $val ]]; then
-      printf '    %-18s %s\n' "$key" "$val"
+      printf '    %-22s %s\n' "${key#*:}" "$val"
     else
-      printf '    %s%-18s not set%s\n' "$C_DIM" "$key" "$C_OFF"
+      printf '    %s%-22s not set%s\n' "$C_DIM" "${key#*:}" "$C_OFF"
     fi
   done
   echo

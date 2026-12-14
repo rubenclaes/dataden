@@ -31,7 +31,9 @@ jobs:
       - name: zsh syntax
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid
-        run: jq -e . vscode/machine-settings.json vscode/mcp-config.json dotfiles/dataden.omp.json docs/org-example/mcp-config.json >/dev/null
+        run: jq -e . vscode/machine-settings.json vscode/mcp-config.json dotfiles/dataden.omp.json >/dev/null
+      - name: Company settings example converts
+        run: sudo apt-get install -y -qq python3-yaml >/dev/null && /usr/bin/python3 -I lib/org-settings.py docs/org-example.yml "$(mktemp -d)/org"
       - name: dataden pulsar against a fake Pulsar admin API
         run: bash tests/pulsar-test.sh
 
