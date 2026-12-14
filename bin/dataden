@@ -277,8 +277,12 @@ cmd_windows() {
 
 # Remove the MCP servers dataden added, but only entries that still match dataden's defaults.
 uninstall_mcp() {
-  local config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json" defaults
+  local config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json" defaults history="$STATE_DIR/mcp-servers-added.json"
   defaults=$(mcp_defaults)
+  # Plus what was added before (an earlier client's servers, say), as it was added.
+  if [[ -s $history ]]; then
+    jq -s '{mcpServers: (.[0].mcpServers + .[1].mcpServers)}' "$defaults" "$history" >"$defaults.all" && defaults=$defaults.all
+  fi
   local seen="$STATE_DIR/mcp-servers-added" names removed name kept
   [[ -s $seen && -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
   names=$(jq -R . "$seen" | jq -s .)

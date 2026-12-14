@@ -506,6 +506,11 @@ setup_mcp() {
       done
     fi
     printf '%s\n' "${new[@]}" >>"$seen"
+    # Also what was added, so uninstall can still recognise it after the company settings change.
+    local added="$STATE_DIR/mcp-servers-added.json"
+    [[ -s $added ]] || echo '{"mcpServers": {}}' >"$added"
+    jq -s --argjson names "$names" '{mcpServers: (.[0].mcpServers + (.[1].mcpServers | with_entries(select(.key | IN($names[])))))}' \
+      "$added" "$defaults" >"$added.new" && mv "$added.new" "$added"
     ok "MCP servers added: ${new[*]} (Copilot and Claude Code; Atlassian asks you to sign in on first use)"
   fi
   [[ -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
