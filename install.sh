@@ -35,9 +35,6 @@ NO_WINDOWS=0
 NEW_ORG=${DATADEN_ORG:-}
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    # Profiles are gone (everything is installed); accepted so old scripts keep working.
-    -p|--profile) shift 2 2>/dev/null || shift ;;
-    --profile=*)  shift ;;
     -y|--yes)     ASSUME_YES=1; shift ;;
     --dry-run)    DRY_RUN=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
@@ -194,6 +191,15 @@ get_sudo() {
   SUDO_KEEPALIVE_PID=$!
 }
 
+# fetch URL: download to stdout. On failure, says what couldn't be downloaded and how to find out why
+# (the usual cause is a company proxy or VPN), instead of only "Something went wrong".
+fetch() {
+  curl -fsSL --connect-timeout 15 --retry 2 "$1" && return 0
+  fail "Could not download $1"
+  info "To see which connections work: $(tilde "$DATADEN_HOME")/bin/dataden net   (company proxy? dataden certs)" >&2
+  return 1
+}
+
 apt_install() {
   # No "recommended" extras: xdg-utils alone would otherwise pull in a desktop's worth of packages.
   run_quiet "Installing Ubuntu packages" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
@@ -265,7 +271,7 @@ step_azure() {
   stage
   if [[ ! -f /etc/apt/sources.list.d/azure-cli.sources ]]; then
     sudo mkdir -p /etc/apt/keyrings
-    curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /etc/apt/keyrings/microsoft.gpg >/dev/null
+    fetch https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /etc/apt/keyrings/microsoft.gpg >/dev/null
     sudo chmod go+r /etc/apt/keyrings/microsoft.gpg
     printf 'Types: deb\nURIs: https://packages.microsoft.com/repos/azure-cli/\nSuites: %s\nComponents: main\nArchitectures: %s\nSigned-by: /etc/apt/keyrings/microsoft.gpg\n' \
       "$(lsb_release -cs)" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/azure-cli.sources >/dev/null
@@ -273,7 +279,7 @@ step_azure() {
   fi
   if [[ ! -f /etc/apt/sources.list.d/acli.list ]]; then
     sudo mkdir -p -m 755 /etc/apt/keyrings
-    curl -fsSL https://acli.atlassian.com/gpg/public-key.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/acli-archive-keyring.gpg
+    fetch https://acli.atlassian.com/gpg/public-key.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/acli-archive-keyring.gpg
     sudo chmod go+r /etc/apt/keyrings/acli-archive-keyring.gpg
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/acli-archive-keyring.gpg] https://acli.atlassian.com/linux/deb stable main" |
       sudo tee /etc/apt/sources.list.d/acli.list >/dev/null
@@ -287,7 +293,7 @@ step_brew() {
   stage
   if [[ ! -x $BREW_BIN ]]; then
     local script
-    script=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+    script=$(fetch https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
     run_quiet "Installing Homebrew (a few minutes, only the first time)" env NONINTERACTIVE=1 /bin/bash -c "$script"
   fi
   load_brew
@@ -320,7 +326,7 @@ step_ohmyzsh() {
   stage
   if [[ ! -d $HOME/.oh-my-zsh ]]; then
     local script
-    script=$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)
+    script=$(fetch https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)
     run_quiet "Installing oh-my-zsh" env RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$script" "" --unattended
   else
     run_quiet --soft "Updating oh-my-zsh" git -C "$HOME/.oh-my-zsh" pull --ff-only ||
@@ -372,7 +378,7 @@ step_dotfiles() {
 
   # Shared git defaults are included from the repo; identity stays in ~/.gitconfig.
   local inc="$DATADEN_HOME/dotfiles/gitconfig"
-  if ! git config --global --get-all include.path 2>/dev/null | grep -qxF "$inc"; then
+  if ! grep -qxF "$inc" < <(git config --global --get-all include.path 2>/dev/null || true); then
     git config --global --add include.path "$inc"
   fi
   if [[ -n $GIT_NAME && -z $(git config --global user.name || true) ]]; then git config --global user.name "$GIT_NAME"; fi
@@ -573,7 +579,17 @@ step_vscode() {
       ok "VS Code WSL settings up to date"
     fi
   else
-    warn "Left $machine alone (contains comments). Defaults are in vscode/machine-settings.json"
+    # Comments or trailing commas, which jq can't read: add only the missing settings, as text.
+    local added
+    if added=$(/usr/bin/python3 -I "$DATADEN_HOME/lib/jsonc-add-missing.py" "$defaults" "$machine" 2>/dev/null); then
+      if [[ -n $added ]]; then
+        ok "VS Code WSL settings: added $(grep -c . <<<"$added") new default(s), kept your values and comments"
+      else
+        ok "VS Code WSL settings up to date"
+      fi
+    else
+      warn "Left $(tilde "$machine") alone (couldn't read it). Defaults are in vscode/machine-settings.json"
+    fi
   fi
 }
 

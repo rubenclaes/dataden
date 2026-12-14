@@ -80,8 +80,6 @@ copilot --version >/dev/null
 # Cloud and development tools, as an analyst's shell sees them (JAVA_HOME comes from ~/.zshrc).
 az version >/dev/null
 zsh -i -c 'node --version && pnpm --version && java -version && mvn --version && go version && kubectl version --client' >/dev/null
-# Old profile commands still work: they now just run the normal install.
-./install.sh --profile dev --yes >/dev/null
 /usr/bin/python3 -m venv "$venv_dir/venv"
 "$venv_dir/venv/bin/python" -c 'import csv, json, sqlite3'
 UV_CACHE_DIR="$venv_dir/cache" uv venv --offline --python /usr/bin/python3 "$venv_dir/uv-venv"
@@ -110,6 +108,11 @@ says() {
 }
 says 'convert FILE' dataden help
 says 'Did you mean: dataden memory' dataden memroy
+# Tab completion comes from the same command list as help.
+[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira convert share update doctor net certs clean memory backup report windows welcome changelog version uninstall" ]]
+[[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
+[[ $(dataden _complete spec diff old.yaml) == @spec ]]
+[[ $(dataden _complete jira) == find ]]
 
 # memory: usage, and the WSL limit written into .wslconfig without touching anything else (CRLF kept).
 says 'Ubuntu uses' dataden memory

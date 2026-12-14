@@ -183,7 +183,7 @@ cmd_share() {
   mkdir -p "$dir"
   for f in "$@"; do
     [[ -e $f ]] || die "$f: not found"
-    cp -r -- "$f" "$dir/"
+    cp -R -- "$f" "$dir/"
     last="$dir/$(basename -- "$f")"
     ok "$(basename -- "$f") -> $(display_path "$dir")"
   done

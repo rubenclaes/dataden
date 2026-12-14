@@ -22,8 +22,10 @@ tilde() { printf '%s' "${1/#"$HOME"/\~}"; }   # /home/you/x -> ~/x for messages
 read_list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"; }
 
 is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; }
-# On WSL, links (sign-ins and such) open in the Windows browser.
-if [[ -z ${BROWSER:-} ]] && is_wsl && command -v wslview >/dev/null 2>&1; then export BROWSER=wslview; fi
+
+# Tracking off, company certificates, Windows browser: the same as in the terminal.
+# shellcheck source=lib/env.sh
+. "$DATADEN_HOME/lib/env.sh"
 
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
@@ -144,10 +146,6 @@ load_brew() {
 
 asyncapi_tracking_off() { grep -q '"analyticsEnabled": *"false"' "${ASYNCAPI_METRICS_CONFIG_PATH:-$HOME/.asyncapi-analytics}" 2>/dev/null; }
 
-# No usage tracking. The same lines are in dotfiles/zshrc; setup_privacy in install.sh also writes each
-# tool's own setting, so it holds outside the terminal too (VS Code tasks, scripts).
-export DO_NOT_TRACK=1 HOMEBREW_NO_ANALYTICS=1 GH_TELEMETRY=false COPILOT_TELEMETRY_DISABLED=true AZURE_CORE_COLLECT_TELEMETRY=false
-
 # Prints the tools whose own tracking setting is still on (empty: all off).
 tracking_on() {
   if have brew && ! brew analytics state 2>/dev/null | grep -q disabled; then echo Homebrew; fi
@@ -194,10 +192,5 @@ run_windows_script() {
   (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$dir/$1")" "${@:2}")
 }
 
-# Company root certificates added by `dataden certs`. When present, tools that bring their own
-# certificate list (Node, Python/uv, Azure CLI, Homebrew's curl) are pointed at Ubuntu's list too.
+# Company root certificates added by `dataden certs` (lib/env.sh points the tools at them).
 CERT_DIR=/usr/local/share/ca-certificates/dataden
-if compgen -G "$CERT_DIR/*.crt" >/dev/null; then
-  export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
-  export NODE_EXTRA_CA_CERTS=$SSL_CERT_FILE REQUESTS_CA_BUNDLE=$SSL_CERT_FILE CURL_CA_BUNDLE=$SSL_CERT_FILE
-fi

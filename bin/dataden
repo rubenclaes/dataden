@@ -25,45 +25,96 @@ on_exit() {
 }
 trap on_exit EXIT
 
-COMMANDS=(update doctor clean memory net certs backup report login jira convert share spec pulsar windows
-  welcome logo changelog version uninstall help)
+# Every command, once: `dataden help`, "did you mean" and tab completion (dotfiles/zshrc) are made
+# from this list. A line without | starts a section. Rows: "usage|description|what Tab offers next",
+# where the last field is words, @files or @spec (YAML/JSON files). Where the second word of the usage
+# is a plain word (spec check), Tab offers those subcommands first.
+COMMAND_TABLE=(
+  "Data and APIs"
+  "spec check [FILE]|validate AsyncAPI/OpenAPI files (all in this folder by default)|@spec"
+  "spec diff FILE|what changed in an AsyncAPI spec vs main; does it break consumers?|@spec"
+  "pulsar topics T/NS|list the topics in a namespace|"
+  "pulsar peek TOPIC [N]|show the first N messages (--latest for the newest), read-only|"
+  "pulsar stats TOPIC|message count, size and backlog per subscription|"
+  "pulsar setup|save the Pulsar admin URL and token|"
+  "Work"
+  "login [SERVICE]|sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed|github azure jira pulsar"
+  "jira [KEY-123]|your open Jira work items, or one of them|"
+  "jira find TEXT|search all Jira work items for TEXT|"
+  "convert FILE|Word, Excel, PowerPoint or PDF to Markdown|@files"
+  "share FILE|copy to your Windows Downloads and show it in Explorer|@files"
+  "Keep it running"
+  "update|the latest tools, settings and fixes|"
+  "doctor|check that everything works|"
+  "net|check the connections you need (GitHub, Azure, Atlassian, packages)|"
+  "certs [--from FILE]|trust your company's certificates (fixes \"certificate not trusted\")|--from --list --remove"
+  "clean [--compact]|free disk space (and give it back to Windows)|--compact"
+  "memory [8GB]|memory use, and WSL's limit|4GB 6GB 8GB 12GB 16GB default free"
+  "backup [--full]|your projects and settings, to Documents\\dataden-backups|--full"
+  "report|a zip for IT or a colleague, on your Desktop|"
+  "windows|Windows side: Terminal, Nerd Font, VS Code WSL extension|"
+  "More"
+  "welcome|logo, greeting and a tip (first terminal of the day)|"
+  "changelog|what changed recently|"
+  "version|which version you have|"
+  "uninstall|remove dataden's shell, git and MCP setup|"
+)
+
+# Command names in table order, then the ones help doesn't list.
+mapfile -t COMMANDS < <(printf '%s\n' "${COMMAND_TABLE[@]}" | sed -n 's/^\([a-z]*\)[ |].*/\1/p' | awk '!seen[$0]++')
+COMMANDS+=(logo help)
 
 _help_section() { printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
 _help() { printf '    %s%-22s%s %s\n' "$C_ACCENT" "$1" "$C_OFF" "$2"; }
 
 usage() {
+  local row rest
   printf '\n  '
   if [[ -n $C_OFF ]]; then _logo_spark 8; printf '  '; fi
   printf '%sdataden%s %s· a cozy den for your data%s\n' "$C_BOLD" "$C_OFF" "$C_DIM" "$C_OFF"
   printf '  %sUsage: dataden <command>%s\n' "$C_DIM" "$C_OFF"
-  _help_section "Data and APIs"
-  _help "spec check [FILE]" "validate AsyncAPI/OpenAPI files (all in this folder by default)"
-  _help "spec diff FILE" "what changed in an AsyncAPI spec vs main; does it break consumers?"
-  _help "pulsar topics T/NS" "list the topics in a namespace"
-  _help "pulsar peek TOPIC [N]" "show the first N messages (--latest for the newest), read-only"
-  _help "pulsar stats TOPIC" "message count, size and backlog per subscription"
-  _help "pulsar setup" "save the Pulsar admin URL and token"
-  _help_section "Work"
-  _help "login" "sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed"
-  _help "jira [KEY-123]" "your open Jira work items, or one of them"
-  _help "convert FILE" "Word, Excel, PowerPoint or PDF to Markdown"
-  _help "share FILE" "copy to your Windows Downloads and show it in Explorer"
-  _help_section "Keep it running"
-  _help "update" "the latest tools, settings and fixes"
-  _help "doctor" "check that everything works"
-  _help "net" "check the connections you need (GitHub, Azure, Atlassian, packages)"
-  _help "certs" "trust your company's certificates (fixes \"certificate not trusted\")"
-  _help "clean [--compact]" "free disk space (and give it back to Windows)"
-  _help "memory [8GB]" "memory use, and WSL's limit"
-  _help "backup [--full]" "your projects and settings, to Documents\\dataden-backups"
-  _help "report" "a zip for IT or a colleague, on your Desktop"
-  _help "windows" "Windows side: Terminal, Nerd Font, VS Code WSL extension"
-  _help_section "More"
-  _help "welcome" "logo, greeting and a tip (first terminal of the day)"
-  _help "changelog" "what changed recently"
-  _help "version" "which version you have"
-  _help "uninstall" "remove dataden's shell, git and MCP setup"
+  for row in "${COMMAND_TABLE[@]}"; do
+    if [[ $row != *'|'* ]]; then _help_section "$row"; continue; fi
+    rest=${row#*|}
+    _help "${row%%|*}" "${rest%%|*}"
+  done
   printf '\n  %sRepo: %s%s\n\n' "$C_DIM" "$(tilde "$DATADEN_HOME")" "$C_OFF"
+}
+
+# complete_next [WORD...]: what Tab offers after `dataden WORD...` (used by dotfiles/zshrc).
+#   no words: "name:description" per command; otherwise subcommands, words, @files or @spec, one per line.
+complete_next() {
+  local row usage rest offer cmd sub _ subs=() order=()
+  local -A desc=() all_sub=()
+  for row in "${COMMAND_TABLE[@]}"; do
+    [[ $row == *'|'* ]] || continue
+    usage=${row%%|*} rest=${row#*|}
+    offer=${rest#*|}
+    read -r cmd sub _ <<<"$usage"
+    [[ $sub =~ ^[a-z]+$ ]] || sub=""
+    if (($# == 0)); then
+      if [[ -z ${desc[$cmd]+x} ]]; then order+=("$cmd"); desc[$cmd]=${rest%%|*}; all_sub[$cmd]=$sub
+      elif [[ -n $sub && -n ${all_sub[$cmd]} ]]; then all_sub[$cmd]+=", $sub"
+      else all_sub[$cmd]=""; fi
+      continue
+    fi
+    [[ $cmd == "$1" ]] || continue
+    if [[ -n $sub ]]; then subs+=("$sub"); fi
+    # Words only right after the command (or subcommand); files for every argument after it.
+    local next=""
+    if [[ -z $sub ]] && { (($# == 1)) || [[ $offer == @* ]]; }; then next=$offer
+    elif [[ -n $sub && ${2:-} == "$sub" ]] && { (($# == 2)) || [[ $offer == @* ]]; }; then next=$offer
+    fi
+    # shellcheck disable=SC2086  # one word per line
+    if [[ -n $next ]]; then printf '%s\n' $next; fi
+  done
+  if (($# == 0)); then
+    for cmd in "${order[@]}"; do
+      if [[ -n ${all_sub[$cmd]} ]]; then printf '%s:%s\n' "$cmd" "${all_sub[$cmd]}"; else printf '%s:%s\n' "$cmd" "${desc[$cmd]}"; fi
+    done
+  elif (($# == 1)) && ((${#subs[@]})); then
+    printf '%s\n' "${subs[@]}"
+  fi
 }
 
 # The known command closest to $1 (at most 2 typos away), for "did you mean".
@@ -224,11 +275,17 @@ uninstall_mcp() {
 cmd_uninstall() {
   step "Uninstall dataden setup"
   cat <<INFO
-    This restores your previous ~/.zshrc and removes dataden's git include and hooks, the MCP
-    servers it added (unless you changed them) and the dataden command.
-    Installed tools stay (Homebrew packages, VS Code extensions), as do
-    ~/.zshrc.local, your projects and this repo folder.
+    Removes: dataden's shell setup (your previous ~/.zshrc comes back), its git defaults and
+    secret check, the MCP servers it added (unless you changed them), the dataden command, and
+    what dataden saved: the Pulsar connection (with its token) and the company settings copy.
+
+    Stays: installed tools (Homebrew packages, Azure CLI and Atlassian CLI with their package
+    sources, VS Code extensions), usage tracking switched off in each tool, ~/.zshrc.local,
+    your projects and this repo folder.
 INFO
+  if compgen -G "$CERT_DIR/*.crt" >/dev/null; then
+    info "Company certificates stay trusted too. To remove them, first run: dataden certs --remove"
+  fi
   if [[ ${1:-} != --yes ]]; then
     local answer
     read -rp "    Continue? [y/N] " answer
@@ -270,8 +327,6 @@ case "$cmd" in
   update)    cmd_update "$@" ;;
   install)   exec "$DATADEN_HOME/install.sh" "$@" ;;
   doctor)    cmd_doctor "$@" ;;
-  add)       ok "Azure CLI, Node, Java and Go are part of every install now; checking they're there."
-             exec "$DATADEN_HOME/install.sh" ;;
   windows)   cmd_windows "$@" ;;
   clean)     cmd_clean "$@" ;;
   memory)    cmd_memory "$@" ;;
@@ -291,6 +346,7 @@ case "$cmd" in
   changelog) git -C "$DATADEN_HOME" --no-pager log --format='%as  %s' -20 ;;
   version)   echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
   help|-h|--help) usage ;;
+  _complete) complete_next "$@" ;;
   *) guess=$(closest_command "$cmd")
      die "Unknown command: $cmd.${guess:+ Did you mean: dataden $guess?} All commands: dataden help" ;;
 esac
