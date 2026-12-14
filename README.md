@@ -85,6 +85,10 @@ dataden org new              # or start them, in ~/dataden-org
 dataden org                  # see what is set, and where to change it
 ```
 
+Working for several clients? Keep one private repo with a folder per client and pick one with
+`#folder`: `dataden org use https://github.com/you/dataden-settings.git#acme`. `dataden org new
+~/dataden-settings/other-client` starts the next one without switching away from the current one.
+
 To change something, edit the file in that folder (each one explains itself) and run
 `dataden update`. Shared through a git repo, a change reaches everyone with their next update.
 An example of every file: [docs/org-example](docs/org-example).

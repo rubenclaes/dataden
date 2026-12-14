@@ -277,6 +277,18 @@ if git -C "$repo" commit -qm leak 2>/tmp/leak.log; then echo 'company secret pat
 says 'contoso-api-key' cat /tmp/leak.log
 ./install.sh --yes >/tmp/org.log   # remembered for later updates
 says 'Company settings: Contoso Test' cat /tmp/org.log
+# One git repo with settings for several companies: URL#folder picks one.
+multi=$(mktemp -d)
+git -C "$multi" init -q
+cp -a "$org" "$multi/contoso" && mkdir "$multi/fabrikam" && echo 'NAME="Fabrikam"' >"$multi/fabrikam/org.conf"
+git -C "$multi" add -A && git -C "$multi" -c user.name=t -c user.email=t@example.invalid commit -qm settings --no-verify
+./install.sh --yes --org "$multi#fabrikam" >/tmp/org.log
+says 'Company settings: Fabrikam' cat /tmp/org.log
+says 'folder fabrikam' dataden org
+./install.sh --yes --org "$multi#nope" >/tmp/org.log
+says 'No folder "nope"' cat /tmp/org.log
+./install.sh --yes --org "$org" >/dev/null   # back to the folder for the checks below
+rm -rf "$multi"
 rm -rf "$org" "$repo"
 # org new starts a folder that parses, with nothing switched on but the name, and uses it.
 dataden org remove >/dev/null
@@ -285,7 +297,10 @@ says 'Company settings: New Team' dataden org
 [[ -f /tmp/new-org/vscode-extensions.txt && -f /tmp/new-org/Brewfile && -d /tmp/new-org/certs ]]
 [[ $(grep -E '^[A-Z_]+=' /tmp/new-org/org.conf) == 'NAME="New Team"' ]]
 jq -e '.mcpServers == {}' /tmp/new-org/mcp-config.json >/dev/null
-if dataden org new /tmp/other-org >/dev/null 2>&1; then echo 'org new replaced settings in use'; exit 1; fi
+# A second one (another client) is started, but doesn't replace the settings in use.
+dataden org new /tmp/other-org "Other Client" >/dev/null
+says 'Company settings: New Team' dataden org
+rm -rf /tmp/other-org
 dataden org remove >/dev/null
 says 'Company settings: none' dataden org
 rm -rf /tmp/new-org

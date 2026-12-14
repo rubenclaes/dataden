@@ -11,7 +11,8 @@ dataden org: company settings (Jira site, Pulsar URL, extra tools and extensions
 
   dataden org                  what your team set up, and where to change it
   dataden org new [FOLDER]     start settings for your team (default: ~/dataden-org)
-  dataden org use SOURCE       use your team's settings, from a git URL or folder
+  dataden org use SOURCE       use your team's settings: a folder, a git URL, or one folder in a
+                               git repo with settings for several companies (URL#folder)
   dataden org remove           stop using company settings (what they installed stays)
 
 To change them: edit the files in the folder, then run dataden update.
@@ -47,11 +48,15 @@ org_show() {
     echo
     return 0
   fi
-  step "Company settings: ${ORG_NAME:-$(basename "$src" .git)}"
+  local label=${src%%#*}
+  label=${label##*/}
+  label=${label%.git}
+  if [[ $src == *'#'* ]]; then label=${src#*#}; fi
+  step "Company settings: ${ORG_NAME:-$label}"
   if [[ -d $src ]]; then
     info "Change:  edit the files in ${C_ACCENT}$(tilde "$src")${C_OFF}, then run ${C_ACCENT}dataden update${C_OFF}"
   else
-    info "From:    $src"
+    info "From:    ${src%%#*}$([[ $src == *'#'* ]] && printf ', folder %s' "${src#*#}")"
     info "Change:  in that repo (edit, commit, push); everyone gets it with ${C_ACCENT}dataden update${C_OFF}"
   fi
   if [[ ! -d $ORG_DIR ]]; then
@@ -97,12 +102,11 @@ org_extra() {   # org_extra "what" "value or empty"
   fi
 }
 
-# org_new [FOLDER [NAME]]: a folder with every file, all values commented out, ready to fill in,
-# and in use right away: the next `dataden update` applies whatever is filled in.
+# org_new [FOLDER [NAME]]: a folder with every file, all values commented out, ready to fill in.
+# With no company settings in use yet, it's used right away; the next `dataden update` applies it.
 org_new() {
   local dir=${1:-$HOME/dataden-org} name=${2:-} src
   src=$(org_source)
-  [[ -z $src ]] || die "You already use company settings from $(tilde "$src"). See them: dataden org"
   [[ ! -e $dir ]] || die "$(tilde "$dir") already exists. Pick another folder: dataden org new FOLDER"
   dir=$(mkdir -p "$dir" && cd "$dir" && pwd)
   if [[ -z $name && -t 0 ]]; then read -rp "    Company or team name: " name; fi
@@ -137,6 +141,11 @@ Examples of every file: docs/org-example in the dataden repo.
 To share with colleagues, put this folder in a private git repo; they run
 \`dataden org use <git URL>\`. Its Brewfile is run by Homebrew, so only your team should be able to change it.
 EOF
+  if [[ -n $src ]]; then   # already using some (another client?): don't switch
+    ok "Company settings started in $(tilde "$dir")"
+    info "Fill in what applies. To switch to them: ${C_ACCENT}dataden org use $(tilde "$dir")${C_OFF}"
+    return 0
+  fi
   mkdir -p "$STATE_DIR"
   printf '%s\n' "$dir" >"$ORG_SOURCE_FILE"
   rm -rf "$ORG_DIR" && cp -a "$dir" "$ORG_DIR"
@@ -146,6 +155,6 @@ EOF
 
 org_remove() {
   [[ -s $ORG_SOURCE_FILE ]] || { ok "No company settings in use"; return 0; }
-  rm -rf "$ORG_SOURCE_FILE" "$ORG_DIR"
+  rm -rf "$ORG_SOURCE_FILE" "$ORG_DIR" "$STATE_DIR/org-repo"
   ok "Company settings no longer used. What they installed (tools, extensions, certificates) stays."
 }

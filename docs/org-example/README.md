@@ -14,6 +14,9 @@ or, on a new laptop, during the install:
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash -s -- --org https://github.example.com/team/dataden-org.git
 ```
 
+Settings for several companies in one repo? Give each its own folder and add the folder name
+after `#`: `dataden org use https://github.example.com/you/dataden-settings.git#contoso`.
+
 `dataden update` fetches changes, so editing the repo updates everyone; `dataden org` shows what is
 in use. Only use a repo your team controls: its Brewfile is run by Homebrew.
 

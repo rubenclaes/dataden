@@ -225,16 +225,28 @@ step_org() {
   src=$(head -n 1 "$ORG_SOURCE_FILE")
   if [[ -d $src ]]; then
     rm -rf "$ORG_DIR.new" && cp -a "$src" "$ORG_DIR.new" && rm -rf "$ORG_DIR" && mv "$ORG_DIR.new" "$ORG_DIR"
-  elif [[ -d $ORG_DIR/.git ]] && [[ $(git -C "$ORG_DIR" remote get-url origin 2>/dev/null) == "$src" ]]; then
-    run_quiet --soft "Updating company settings" env GIT_TERMINAL_PROMPT=0 git -C "$ORG_DIR" pull --ff-only ||
-      warn "Could not update the company settings; using the last ones"
   else
-    rm -rf "$ORG_DIR"
-    if ! run_quiet --soft "Downloading company settings" git clone --depth 1 "$src" "$ORG_DIR"; then
-      warn "Could not download the company settings from $src"
-      info "Private repo? Sign in first (dataden login github), then run: dataden update"
+    # A git repo, or one folder in it (URL#folder): one repo can hold the settings of several companies.
+    local url=${src%%#*} sub="" repo="$STATE_DIR/org-repo"
+    if [[ $src == *'#'* ]]; then sub=${src#*#}; fi
+    [[ $sub != *..* ]] || { warn "Company settings: \"$sub\" isn't a folder name"; return 0; }
+    if [[ -d $repo/.git && $(git -C "$repo" remote get-url origin 2>/dev/null) == "$url" ]]; then
+      run_quiet --soft "Updating company settings" env GIT_TERMINAL_PROMPT=0 git -C "$repo" pull --ff-only ||
+        warn "Could not update the company settings; using the last ones"
+    else
+      rm -rf "$repo"
+      if ! run_quiet --soft "Downloading company settings" env GIT_TERMINAL_PROMPT=0 git clone --depth 1 "$url" "$repo"; then
+        warn "Could not download the company settings from $url"
+        info "Private repo? Sign in first (dataden login github), then run: dataden update"
+        return 0
+      fi
+    fi
+    if [[ ! -d $repo/$sub ]]; then
+      warn "No folder \"$sub\" in $url. It has: $(find "$repo" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f ')"
       return 0
     fi
+    rm -rf "$ORG_DIR.new" && cp -a "$repo/${sub:-.}" "$ORG_DIR.new" && rm -rf "$ORG_DIR.new/.git" &&
+      rm -rf "$ORG_DIR" && mv "$ORG_DIR.new" "$ORG_DIR"
   fi
   org_load
   ok "Company settings: ${ORG_NAME:-$(basename "$src" .git)}"
