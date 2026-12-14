@@ -68,9 +68,11 @@ trap cleanup EXIT
 
 # A failed step ends with a calm explanation instead of a wall of text.
 CURRENT_STAGE="getting started"
-on_error() {
+on_error() {   # on_error LINE COMMAND
   [[ $BASH_SUBSHELL -eq 0 ]] || return 0
   trap - ERR
+  # Not every step runs through run_quiet: note where it stopped, so the log always has the cause.
+  printf '\n### Stopped during "%s" at install.sh line %s: %s\n' "$CURRENT_STAGE" "$1" "$2" >>"$LOG_FILE"
   printf '\n%s  Something went wrong during: %s%s\n' "$C_BOLD$C_RED" "$CURRENT_STAGE" "$C_OFF"
   cat <<HELP
   Nothing is broken: every step is safe to repeat. Run the same command again and it
@@ -79,7 +81,7 @@ on_error() {
 HELP
 }
 set -E
-trap on_error ERR
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 
 declare -A STAGE_TITLE=(
   [step_apt]="Ubuntu packages and updates"
@@ -515,7 +517,7 @@ step_vscode() {
     return 0
   fi
   local installed want ext added=() failed=()
-  installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
+  installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)   # VS Code not answering: try them all
   want=$(wanted_extensions)
   for ext in $want; do
     if ! grep -qxF "$ext" <<<"$installed"; then

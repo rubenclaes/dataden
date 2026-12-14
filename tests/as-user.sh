@@ -16,6 +16,26 @@ start=$SECONDS; ./install.sh --yes | cat >/dev/null; [[ $((SECONDS - start)) -lt
 if grep -E '^Using |^From https://' /tmp/rerun.log; then echo 'update output is too noisy'; exit 1; fi
 if grep -qF $'\e[?25l' /tmp/rerun.log; then echo 'spinner drawn into a pipe'; exit 1; fi
 
+# VS Code extensions, with a stand-in for the `code` command (there is no VS Code in the container):
+# every extension on the list is installed, and a second run finds them all present.
+fake_code=$(mktemp -d)
+cat >"$fake_code/code" <<'FAKE'
+#!/usr/bin/env bash
+list="$(dirname "$0")/installed"
+touch "$list"
+case $1 in
+  --list-extensions) cat "$list" ;;
+  --install-extension) echo "$2" >>"$list" ;;
+esac
+FAKE
+chmod +x "$fake_code/code"
+PATH="$fake_code:$PATH" ./install.sh --yes >/tmp/vscode.log
+grep -q 'Installed [0-9]* extension(s)' /tmp/vscode.log
+grep -qx 'redhat.vscode-yaml' "$fake_code/installed"
+PATH="$fake_code:$PATH" ./install.sh --yes >/tmp/vscode.log
+grep -q 'All VS Code extensions present' /tmp/vscode.log
+rm -rf "$fake_code"
+
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export PATH="$HOME/.local/bin:$PATH"
 dataden doctor

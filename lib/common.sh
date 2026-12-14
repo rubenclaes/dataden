@@ -65,7 +65,10 @@ mcp_defaults() {
 
 # The VS Code extensions to install: dataden's list plus the company's, lower case, one per line.
 wanted_extensions() {
-  cat "$DATADEN_HOME/packages/vscode-extensions.txt" "$ORG_DIR/vscode-extensions.txt" 2>/dev/null |
+  local files=("$DATADEN_HOME/packages/vscode-extensions.txt")
+  # Only when there is one: a missing file would fail the whole pipeline under `set -o pipefail`.
+  if [[ -f $ORG_DIR/vscode-extensions.txt ]]; then files+=("$ORG_DIR/vscode-extensions.txt"); fi
+  cat "${files[@]}" |
     sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u
 }
 
