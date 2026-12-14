@@ -57,8 +57,13 @@ desk_ready() {
   read -r DESK_EMAIL DESK_TOKEN <"$DESK_LOGIN"
   local body
   body=$(desk_api GET /rest/servicedeskapi/servicedesk?limit=100) || exit 1
-  DESK_ID=$(jq -r --arg p "$DESK_PORTAL" '.values[] | select(.portalId == $p) | .id' <<<"$body" | head -n 1)
-  [[ -n $DESK_ID ]] || die "Portal $DESK_PORTAL on $DESK_SITE isn't one you can open with $DESK_EMAIL."
+  # The number in the portal link is the service desk's id (some sites also fill in portalId).
+  DESK_ID=$(jq -r --arg p "$DESK_PORTAL" '.values[] | select(((.portalId // .id) | tostring) == $p) | .id' <<<"$body" | head -n 1)
+  if [[ -z $DESK_ID ]]; then
+    fail "Portal $DESK_PORTAL on $DESK_SITE isn't one you can open with $DESK_EMAIL."
+    info "You can open: $(jq -r '[.values[] | "\(.projectName) (portal/\(.portalId // .id))"] | join(", ") | if . == "" then "none" else . end' <<<"$body")"
+    exit 1
+  fi
 }
 
 # desk_api METHOD PATH [JSON]: call the site's REST API; prints the response body. On an error it
@@ -89,6 +94,7 @@ desk_login() {
   desk_portal
   local email token default
   default=$(git config user.email 2>/dev/null || true)
+  [[ $default != *noreply* ]] || default=""   # a GitHub privacy address is never the Atlassian sign-in
   info "1. Create an API token: click \"Create API token\", name it dataden, copy it."
   info "   $DESK_TOKEN_URL"
   { have open && open "$DESK_TOKEN_URL"; } >/dev/null 2>&1 ||
