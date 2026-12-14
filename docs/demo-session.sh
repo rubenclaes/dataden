@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The scripted terminal sessions behind the README screenshots: real dataden commands, typed at
 # human speed, in the try image (tests/try.sh) with its sample files and fake Pulsar cluster.
-#   bash docs/demo-session.sh SCENE    (main, doctor, org, spec-check, spec-diff, pulsar, convert, login, memory)
+#   bash docs/demo-session.sh SCENE    (main, doctor, log, spec-diff, pulsar)
 # make-demo.py runs a scene in a pseudo-terminal and renders the final screen.
 set -euo pipefail
 
@@ -16,24 +16,27 @@ type_cmd() {
   printf '\n'
 }
 run() { type_cmd "$1"; eval "${2:-$1}" || true; }   # run "shown command" ["command actually run"]
-# The example company settings in use, as `dataden org use` leaves them (without installing anything).
-org_example() {
-  local state="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
-  mkdir -p "$state" && rm -rf "$state/org" && cp -a ~/dataden/docs/org-example "$state/org"
-  echo https://github.contoso.com/analysts/dataden-org.git >"$state/org-source"
+# A week of work log behind the log scene: last week, and this morning.
+log_example() {
+  local monday i d
+  monday=$(date -d "$(date +%F) -$(($(date +%u) + 6)) days" +%F)
+  mkdir -p ~/worklog
+  for i in 0 1 2 3 4; do
+    d=$(date -d "$monday +$i days" +%F)
+    printf '%s 08:45 standup\n%s 09:00 ABC-142 payment events spec\n%s 12:00 lunch\n' "$d" "$d" "$d"
+    printf '%s 12:45 ABC-139 order contract review\n%s 15:30 mail and planning\n%s 17:00 stop\n' "$d" "$d" "$d"
+  done | while read -r line; do echo "$line" >>~/worklog/"${line:0:7}".txt; done
+  d=$(date +%F)
+  printf '%s 08:45 standup\n%s 09:00 ABC-139 order contract review\n' "$d" "$d" >>~/worklog/"${d:0:7}".txt
 }
 
 case ${1:-main} in
   main)       dataden welcome; run "dataden help" ;;
   doctor)     run "dataden doctor" ;;
-  spec-check) cd specs; run "dataden spec check" ;;
   spec-diff)  cd specs; run "dataden spec diff orders-v1.asyncapi.yaml orders-v2.asyncapi.yaml" ;;
   pulsar)     run "dataden pulsar topics acme/events"; run "dataden pulsar peek acme/events/customers 1"
               run "dataden pulsar stats acme/events/customers" ;;
-  convert)    run "dataden convert sales.xlsx"; run "head -n 6 sales.md" ;;
-  org)        org_example; run "dataden org" ;;
-  login)      run "dataden login" "dataden login </dev/null" ;;   # status only, no sign-in questions
-  memory)     run "dataden memory" ;;
+  log)        log_example; run "dataden log ABC-142 refund event in the payment spec"; run "dataden log week last" ;;
   *) echo "Unknown scene: $1" >&2; exit 1 ;;
 esac
 prompt

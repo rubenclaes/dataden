@@ -30,7 +30,7 @@ is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; }
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 
-# Company settings (dataden install --org SOURCE): a git repo or folder, copied here on every update.
+# Company settings (dataden org use SOURCE): a git repo or folder, copied here on every update.
 ORG_DIR="$STATE_DIR/org"
 ORG_SOURCE_FILE="$STATE_DIR/org-source"
 

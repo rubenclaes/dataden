@@ -122,8 +122,8 @@ dataden jira: your Jira work items, via Atlassian's CLI (acli)
 
   dataden jira               your open work items, recently updated first
   dataden jira KEY-123       details of one work item (--web opens it in the browser)
-  dataden jira find TEXT     search all work items for TEXT
-  dataden jira ...           anything else goes to acli jira, e.g. dataden jira workitem create --help
+  dataden jira TEXT          search all work items for TEXT
+  dataden jira workitem ...  acli's own commands (workitem, project, board, sprint, filter, ...)
 
 First sign in once: dataden login jira
 EOF
@@ -139,13 +139,11 @@ cmd_jira() {
     local key=${1^^}
     shift
     acli jira workitem view "$key" "$@"
-  elif [[ $1 == find ]]; then
-    shift
-    [[ $# -gt 0 ]] || die "Usage: dataden jira find TEXT"
+  elif [[ $1 =~ ^(auth|board|dashboard|field|filter|project|sprint|workitem)$ ]]; then
+    acli jira "$@"
+  else
     local text=$*
     acli jira workitem search --jql "text ~ \"${text//\"/\\\"}\" ORDER BY updated DESC" --limit 25
-  else
-    acli jira "$@"
   fi
 }
 

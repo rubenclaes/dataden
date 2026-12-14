@@ -228,7 +228,6 @@ cmd_pulsar() {
   local sub=${1:-help}
   shift || true
   case $sub in
-    setup)  cmd_pulsar_setup ;;
     topics) cmd_pulsar_topics "$@" ;;
     peek)   cmd_pulsar_peek "$@" ;;
     stats)  cmd_pulsar_stats "$@" ;;

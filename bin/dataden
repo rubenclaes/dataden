@@ -19,6 +19,8 @@ source "$DATADEN_HOME/lib/housekeeping.sh"
 source "$DATADEN_HOME/lib/accounts.sh"
 # shellcheck source=lib/org.sh
 source "$DATADEN_HOME/lib/org.sh"
+# shellcheck source=lib/worklog.sh
+source "$DATADEN_HOME/lib/worklog.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
 on_exit() {
@@ -40,8 +42,9 @@ COMMAND_TABLE=(
   "pulsar stats TOPIC|message count, size and backlog per subscription|"
   "Work"
   "login [SERVICE]|sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed|github azure jira pulsar"
-  "jira [KEY-123]|your open Jira work items, or one of them|"
-  "jira find TEXT|search all Jira work items for TEXT|"
+  "jira [KEY-123/TEXT]|your open Jira work items, one of them, or a search|"
+  "log [TEXT]|note what you work on now; without text: your day so far|"
+  "log week [last]|hours per task per day, for your time registration|last --csv"
   "convert FILE|Word, Excel, PowerPoint or PDF to Markdown|@files"
   "share FILE|copy to your Windows Downloads and show it in Explorer|@files"
   "Keep it running"
@@ -58,14 +61,13 @@ COMMAND_TABLE=(
   "org use SOURCE|use your team's settings, from a git URL or folder|@files"
   "More"
   "version|which version you have, and what changed recently|"
-  "windows|Windows side: Terminal, Nerd Font, VS Code WSL extension|"
   "uninstall|remove dataden's shell, git and MCP setup|"
 )
 
 # Command names in table order, then the ones help doesn't list.
 mapfile -t COMMANDS < <(printf '%s\n' "${COMMAND_TABLE[@]}" | sed -n 's/^\([a-z]*\)[ |].*/\1/p' | awk '!seen[$0]++')
-# Still work, not listed: merged into another command, or used by dataden itself.
-COMMANDS+=(net changelog welcome logo help)
+# Not listed: run by the installer or the terminal itself.
+COMMANDS+=(windows welcome logo help)
 
 _help_section() { printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
 _help() { printf '    %s%-22s%s %s\n' "$C_ACCENT" "$1" "$C_OFF" "$2"; }
@@ -339,12 +341,10 @@ cmd=${1:-help}
 shift || true
 case "$cmd" in
   update)    cmd_update "$@" ;;
-  install)   exec "$DATADEN_HOME/install.sh" "$@" ;;
   doctor)    cmd_doctor "$@" ;;
   windows)   cmd_windows "$@" ;;
   clean)     cmd_clean "$@" ;;
   memory)    cmd_memory "$@" ;;
-  net)       cmd_net "$@" ;;
   certs)     cmd_certs "$@" ;;
   backup)    cmd_backup "$@" ;;
   report)    cmd_report "$@" ;;
@@ -355,10 +355,11 @@ case "$cmd" in
   uninstall) cmd_uninstall "$@" ;;
   pulsar)    cmd_pulsar "$@" ;;
   spec)      cmd_spec "$@" ;;
+  log)       cmd_log "$@" ;;
   org)       cmd_org "$@" ;;
   logo)      show_logo ;;
   welcome)   show_welcome ;;
-  version|changelog) cmd_version ;;
+  version)   cmd_version ;;
   help|-h|--help) usage ;;
   _complete) complete_next "$@" ;;
   *) guess=$(closest_command "$cmd")

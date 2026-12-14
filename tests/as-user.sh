@@ -109,7 +109,9 @@ says() {
 says 'convert FILE' dataden help
 says 'Did you mean: dataden memory' dataden memroy
 # Tab completion comes from the same command list as help.
-[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira convert share update doctor certs clean memory backup report org version windows uninstall" ]]
+# Every row of that list has exactly three fields (a | in a usage would split it).
+awk '/^COMMAND_TABLE=\(/,/^\)/ { n = gsub(/\|/, "|"); if (n != 0 && n != 2) bad = 1 } END { exit bad }' ~/dataden/bin/dataden
+[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira log convert share update doctor certs clean memory backup report org version uninstall" ]]
 [[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
 [[ $(dataden _complete spec diff old.yaml) == @spec ]]
 [[ $(dataden _complete jira) == find ]]
@@ -147,10 +149,26 @@ dataden share ~/projects/demo/data.csv >/dev/null && [[ -f ~/Downloads/data.csv 
 says doctor.txt unzip -l /tmp/dataden-report-*.zip
 says 'GitHub API' unzip -p /tmp/dataden-report-*.zip doctor.txt   # the connections are in it
 
-# doctor checks the connections too (in parallel); net still shows them alone.
+# doctor checks the connections too (in parallel).
 says '✓ GitHub ' dataden doctor
-dataden net >/tmp/net.log || true
-grep -q '✓ GitHub ' /tmp/net.log
+
+# log: entries add up per task, one logged late goes in its place, and the week comes out as CSV.
+export DATADEN_WORKLOG=/tmp/worklog
+dataden log 8:00 standup >/dev/null
+dataden log 8:30 ABC-1 order contract >/dev/null
+dataden log 8:15 ABC-1 prep >/dev/null
+[[ $(sed -n 2p "/tmp/worklog/$(date +%Y-%m).txt") == "$(date +%F) 08:15 ABC-1 prep" ]]
+says '0:15  standup' dataden log
+grep -q "^$(date +%F),\"standup\",0.25," <<<"$(dataden log week --csv)"
+if dataden log 25:00 nonsense >/dev/null 2>&1; then echo 'log took 25:00'; exit 1; fi
+# On a branch named after a Jira work item, the entry gets its key.
+repo=$(mktemp -d)
+git -C "$repo" init -q -b feature/ABC-9-refund
+(cd "$repo" && dataden log refund event >/dev/null)
+grep -q 'ABC-9 refund event$' "/tmp/worklog/$(date +%Y-%m).txt"
+rm -rf "$repo"
+unset DATADEN_WORKLOG
+rm -rf /tmp/worklog
 
 # convert: HTML and Excel to Markdown with MarkItDown.
 printf '<h1>Quarterly report</h1><p>Revenue grew.</p>' >/tmp/report.html
@@ -244,7 +262,7 @@ says 'Company settings: Contoso Test' cat /tmp/org.log
 command -v hello >/dev/null && command -v figlet >/dev/null
 jq -e '.mcpServers["contoso-docs"]' ~/.copilot/mcp-config.json >/dev/null
 says 'Contoso Org Root CA' dataden certs --list
-dataden net >/tmp/net.log 2>&1 || true
+dataden doctor >/tmp/net.log 2>&1 || true
 says 'contoso-test.atlassian.net' cat /tmp/net.log
 says 'Example site' cat /tmp/net.log
 says 'Company settings: Contoso Test' dataden doctor

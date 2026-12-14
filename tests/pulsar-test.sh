@@ -66,7 +66,7 @@ out=$(env -u PULSAR_ADMIN_URL bin/dataden pulsar topics acme/events 2>&1 || true
 expect "no config: points to setup"            "dataden login pulsar" "$out"
 
 # setup writes a private config file, and the token is never passed on a command line.
-printf 'https://pulsar.example.com:8443/\nmy-token\n' | env -u PULSAR_ADMIN_URL -u PULSAR_TOKEN bin/dataden pulsar setup >/dev/null 2>&1
+printf 'https://pulsar.example.com:8443/\nmy-token\n' | env -u PULSAR_ADMIN_URL -u PULSAR_TOKEN bin/dataden login pulsar >/dev/null 2>&1
 conf=$XDG_CONFIG_HOME/dataden/pulsar.env
 expect "setup: URL saved without trailing /"   "PULSAR_ADMIN_URL=https://pulsar.example.com:8443" "$(cat "$conf")"
 expect "setup: file is private (600)"          "600" "$(stat -c %a "$conf")"

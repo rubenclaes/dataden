@@ -42,7 +42,8 @@ Your team already has dataden settings? Add `-s -- --org <git URL>` after `bash`
 | `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
 | `dataden pulsar topics\|peek\|stats` | Browse Pulsar, read-only. |
 | `dataden login` | Sign in to GitHub, Azure, Jira and Pulsar. |
-| `dataden jira [KEY-123]` | Your open Jira work items, or one of them. |
+| `dataden jira [KEY-123/TEXT]` | Your open Jira work items, one of them, or a search. |
+| `dataden log TEXT` | Note what you work on; `log week` adds up the hours. |
 | `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
 | `dataden share FILE` | Copy a file to your Windows Downloads. |
 | `dataden update` | Update everything. |
@@ -55,6 +56,20 @@ Your team already has dataden settings? Add `-s -- --org <git URL>` after `bash`
 | `dataden org` | Your team's settings: see them, start them, use them. |
 
 `dataden help` lists everything; Tab completes commands.
+
+## Time registration
+
+```bash
+dataden log ABC-123 review the order contract   # starts now, lasts until your next entry
+dataden log 9:15 standup                        # forgot? give the start time
+dataden log lunch                               # a break (also: stop)
+dataden log week last                           # hours per task per day, rounded to 15 minutes
+```
+
+A Jira key in the text groups entries into one task; in a repo on a branch like
+`feature/ABC-123-refund`, it's added for you. Entries are plain lines in
+`~/worklog/2026-12.txt` (one file per month): edit them to fix a mistake. `--csv` gives the week
+for Excel.
 
 ## Settings
 
@@ -76,37 +91,21 @@ An example of every file: [docs/org-example](docs/org-example).
 
 ## In action
 
-**`dataden doctor`**
+**`dataden doctor`**: everything checked, connections included, with what to fix
 
 ![dataden doctor](docs/screenshots/doctor.png)
 
-**`dataden org`**
+**`dataden log`**: what you worked on, as hours per task for your time registration
 
-![dataden org](docs/screenshots/org.png)
+![dataden log](docs/screenshots/log.png)
 
-**`dataden spec check`**
-
-![dataden spec check](docs/screenshots/spec-check.png)
-
-**`dataden spec diff`**
+**`dataden spec diff`**: does this AsyncAPI change break consumers?
 
 ![dataden spec diff](docs/screenshots/spec-diff.png)
 
-**`dataden pulsar`**
+**`dataden pulsar`**: topics, messages and backlog, read-only
 
 ![dataden pulsar](docs/screenshots/pulsar.png)
-
-**`dataden convert`**
-
-![dataden convert](docs/screenshots/convert.png)
-
-**`dataden login`**
-
-![dataden login](docs/screenshots/login.png)
-
-**`dataden memory`**
-
-![dataden memory](docs/screenshots/memory.png)
 
 ## Good to know
 

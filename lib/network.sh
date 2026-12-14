@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Connections (part of dataden doctor; `dataden net` alone) and dataden certs: check the connections
-# analysts need, and trust company root certificates
+# The connections part of dataden doctor, and dataden certs: check the connections analysts need,
+# and trust company root certificates
 # (TLS-inspecting proxies such as Zscaler or Netskope) in Ubuntu and the tools that bring their own.
 
 NET_CHECKS=(
@@ -34,13 +34,6 @@ net_problem() {   # plain words for a curl exit code
     51|60) echo "certificate not trusted" ;;
     *)  echo "failed (curl error $1)" ;;
   esac
-}
-
-cmd_net() {
-  step "Network check"
-  net_report || { echo; return 1; }
-  ok "All $NET_OK connections work"
-  echo
 }
 
 # net_report: one line per connection, then what to do about failures. Sets NET_OK and NET_FAILED;
