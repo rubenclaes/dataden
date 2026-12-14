@@ -3,7 +3,16 @@
 [![ci](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml)
 
 One command turns Ubuntu on WSL into a ready-to-use workstation for technical analysts: API contracts
-(AsyncAPI, OpenAPI), Pulsar, Jira, data tools, the languages behind the services, and AI assistants.
+(AsyncAPI, OpenAPI), Pulsar, Jira and the service desk, data tools, the languages behind the
+services, and AI assistants.
+
+```bash
+dataden desk                  # your open service desk requests, with their status
+dataden desk ESD-123          # one request with the replies; reply: dataden desk ESD-123 comment "..."
+dataden desk new "summary"    # create one, without opening the portal
+dataden jira                  # your open Jira work items
+dataden log ABC-123 review    # note what you work on; dataden log week adds up the hours
+```
 
 ![dataden: welcome screen and dataden help](docs/screenshot.png)
 
@@ -38,13 +47,15 @@ Your team already has dataden settings? Add `-s -- --org <git URL>` after `bash`
 
 | Command | What it does |
 |---|---|
+| `dataden desk` | Your open service desk requests; `desk all` adds your team's. |
+| `dataden desk ESD-123` | One request with its replies; add `comment "..."` to reply. |
+| `dataden desk new` | Create a service desk request: pick the type, write the summary. |
+| `dataden jira [KEY-123/TEXT]` | Your open Jira work items, one of them, or a search. |
+| `dataden log TEXT` | Note what you work on; `log week` adds up the hours. |
+| `dataden login` | Sign in to GitHub, Azure, Jira, Pulsar and the service desk. |
 | `dataden spec check` | Validate the AsyncAPI/OpenAPI files in this folder. |
 | `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
 | `dataden pulsar topics\|peek\|stats` | Browse Pulsar, read-only. |
-| `dataden login` | Sign in to GitHub, Azure, Jira and Pulsar. |
-| `dataden jira [KEY-123/TEXT]` | Your open Jira work items, one of them, or a search. |
-| `dataden desk [all\|new]` | Your open service desk requests, or create one. |
-| `dataden log TEXT` | Note what you work on; `log week` adds up the hours. |
 | `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
 | `dataden share FILE` | Copy a file to your Windows Downloads. |
 | `dataden update` | Update everything. |

@@ -25,6 +25,7 @@ LOGO_SPAN=$((LOGO_WIDTH + 2 * ${#LOGO_LINES[@]}))          # number of diagonals
 
 # "command|what it does": one is shown under the welcome logo.
 LOGO_TIPS=(
+  'dataden desk|your open service desk requests; dataden desk new creates one'
   'dataden log ABC-123 ...|note what you work on; dataden log week adds up the hours'
   'csv sales.csv|scroll through a big CSV, with the header row kept in view'
   'duckdb -c "FROM '"'"'sales.csv'"'"'"|SQL straight on a CSV, Parquet or JSON file'

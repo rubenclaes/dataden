@@ -15,6 +15,9 @@ dataden desk: your requests on the service desk${ORG_SERVICE_DESK:+ ($ORG_SERVIC
   dataden desk              your open requests
   dataden desk all          also the ones shared with you (your organisation's)
   dataden desk new [TEXT]   create a request: pick the type, TEXT is the summary
+  dataden desk ESD-123      one request: its details and the replies
+  dataden desk ESD-123 comment TEXT
+                            reply to it (everyone on the request sees it)
   dataden desk login        sign in again (a new API token)
 
 The first time, it asks for an Atlassian API token (once). The portal is set in your company
@@ -32,6 +35,14 @@ cmd_desk() {
     "")  desk_list OWNED_REQUESTS ;;
     all) desk_list ALL_REQUESTS ;;
     new) shift; desk_new "$*" ;;
+    [A-Za-z]*-[0-9]*)
+      local key=${1^^}
+      shift
+      case ${1:-} in
+        "")      desk_view "$key" ;;
+        comment) shift; desk_comment "$key" "$*" ;;
+        *)       die "Usage: dataden desk $key [comment TEXT]" ;;
+      esac ;;
     *)   desk_usage; die "Unknown desk command: $1" ;;
   esac
 }
@@ -85,6 +96,7 @@ desk_api() {
   case $code in
     2??) printf '%s' "$response"; return 0 ;;
     401) fail "$DESK_SITE doesn't accept your API token (expired?). Sign in again: dataden desk login" ;;
+    404) fail "Not found on $DESK_SITE, or not one you can see with $DESK_EMAIL." ;;
     *)   fail "$DESK_SITE answered $code: $(jq -r '.errorMessage // ([.errors[]?.errorMessage] | join("; ")) // empty' <<<"$response" 2>/dev/null)" ;;
   esac
   return 1
@@ -210,4 +222,57 @@ desk_new() {
     '{serviceDeskId: $sd, requestTypeId: $rt, requestFieldValues: $v}')
   key=$(desk_api POST /rest/servicedeskapi/request "$body" | jq -r '.issueKey') || exit 1
   ok "Created $key: https://$DESK_SITE/servicedesk/customer/portal/$DESK_PORTAL/$key"
+}
+
+# desk_view KEY: what the portal shows for one request: status, fields, description, public replies.
+desk_view() {
+  local key=$1 req comments
+  req=$(desk_api GET "/rest/servicedeskapi/request/$key") || exit 1
+  comments=$(desk_api GET "/rest/servicedeskapi/request/$key/comment?public=true&limit=100") || exit 1
+  step "$key  $(jq -r '(.requestFieldValues[] | select(.fieldId == "summary") | .value) // "(no summary)"' <<<"$req")"
+  info "$(jq -r '"\(.currentStatus.status // "?") · \(.reporter.displayName // "?"), \(.createdDate.friendly // "?")"' <<<"$req")"
+  info "${C_DIM}https://$DESK_SITE/servicedesk/customer/portal/$DESK_PORTAL/$key${C_OFF}"
+  echo
+  # The other fields, as "label: value"; objects and lists show their names.
+  jq -r '
+    def show: if type == "object" then (.value // .name // .displayName // .label // empty | tostring)
+              elif type == "array" then (map(show) | join(", "))
+              else tostring end;
+    .requestFieldValues[] | select(.fieldId | IN("summary", "description") | not)
+    | (.value | show) as $v | select($v != "" and $v != "null")
+    | [(.label | if length > 32 then .[0:31] + "…" else . end), $v] | @tsv' <<<"$req" |
+    while IFS=$'\t' read -r label value; do printf '    %s%-33s%s %s\n' "$C_DIM" "$label" "$C_OFF" "$value"; done
+  jq -r '(.requestFieldValues[] | select(.fieldId == "description") | .value // empty)' <<<"$req" |
+    desk_text | { echo; cat; }
+  local n
+  n=$(jq '[.values[] | select(.public != false)] | length' <<<"$comments")
+  if ((n == 0)); then
+    printf '\n    %sNo replies yet.%s Reply: dataden desk %s comment "..."\n\n' "$C_DIM" "$C_OFF" "$key"
+    return 0
+  fi
+  printf '\n  %s%d repl%s%s\n' "$C_BOLD" "$n" "$( ((n == 1)) && echo y || echo ies)" "$C_OFF"
+  # Mentions ([~accountid:…]) by name, for the people on this request.
+  jq -r --arg a "$C_ACCENT" --arg d "$C_DIM" --arg o "$C_OFF" --argjson req "$req" '
+    ([$req.reporter] + [.values[].author] | map(select(.accountId)) | map({key: .accountId, value: .displayName}) | from_entries) as $who
+    | .values[] | select(.public != false)
+    | "\n\($a)\(.author.displayName // "?")\($o) \($d)· \(.created.friendly // "")\($o)\n"
+      + (.body | gsub("\\[~accountid:(?<id>[^\\]]+)\\]"; "@" + ($who[.id] // "someone")))' <<<"$comments" | desk_text
+  printf '\n    %sReply: dataden desk %s comment "..."%s\n\n' "$C_DIM" "$key" "$C_OFF"
+}
+
+# Jira text markup, readable: {{code}} -> code; lines indented.
+desk_text() { sed -E 's/\r$//; s/\{\{([^}]*)\}\}/\1/g; s/^[[:space:]]*$//; /./s/^/    /'; }
+
+# desk_comment KEY TEXT: a public reply, as on the portal.
+desk_comment() {
+  local key=$1 text=$2
+  if [[ -z $text ]]; then
+    info "Your reply to $key (end with an empty line):"
+    local line
+    while IFS= read -r line && [[ -n $line ]]; do text+="$line"$'\n'; done
+    text=${text%$'\n'}
+  fi
+  [[ -n $text ]] || die "Nothing to send."
+  desk_api POST "/rest/servicedeskapi/request/$key/comment" "$(jq -n --arg b "$text" '{body: $b, public: true}')" >/dev/null || exit 1
+  ok "Replied on $key: https://$DESK_SITE/servicedesk/customer/portal/$DESK_PORTAL/$key"
 }

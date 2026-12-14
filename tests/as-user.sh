@@ -111,7 +111,7 @@ says 'Did you mean: dataden memory' dataden memroy
 # Tab completion comes from the same command list as help.
 # Every row of that list has exactly three fields (a | in a usage would split it).
 awk '/^COMMAND_TABLE=\(/,/^\)/ { n = gsub(/\|/, "|"); if (n != 0 && n != 2) bad = 1 } END { exit bad }' ~/dataden/bin/dataden
-[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira desk log convert share update doctor certs clean memory backup report org version uninstall" ]]
+[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "desk jira log login spec pulsar convert share update doctor certs clean memory backup report org version uninstall" ]]
 [[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
 [[ $(dataden _complete spec diff old.yaml) == @spec ]]
 [[ $(dataden _complete jira) == find ]]
