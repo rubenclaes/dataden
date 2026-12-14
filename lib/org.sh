@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # dataden org: see, start, choose and change company settings: one .yml file per company
-# (see docs/org-example.yml), on disk or in a git repo. Every `dataden update` reads it again.
+# (see docs/org-example.yml), on disk or in a git repo. A file on this laptop is read again as soon as
+# it changes; a repo with every `dataden update`, which also installs what the settings add.
 
 # Shown as in the file: org.conf name -> settings file key.
 ORG_KEYS=(NAME:name ATLASSIAN_SITE:atlassian_site SERVICE_DESK:service_desk GITHUB_HOST:github_host PULSAR_ADMIN_URL:pulsar_url
@@ -17,7 +18,7 @@ one .yml file per company
                              in a repo with one file per company
   dataden org remove         stop using company settings (what they installed stays)
 
-To change them: edit the file, then run dataden update.
+To change them: edit the file. New tools, extensions and certificates install with dataden update.
 EOF
 }
 
@@ -67,7 +68,7 @@ org_show() {
   if [[ $src == *'#'* ]]; then label=${src#*#}; fi
   step "Company settings: ${ORG_NAME:-$label}"
   if [[ -f $src ]]; then
-    info "Change:  edit ${C_ACCENT}$(tilde "$src")${C_OFF}, then run ${C_ACCENT}dataden update${C_OFF}"
+    info "Change:  edit ${C_ACCENT}$(tilde "$src")${C_OFF} (new tools and extensions install with ${C_ACCENT}dataden update${C_OFF})"
   else
     info "From:    ${src%%#*}$([[ $src == *'#'* ]] && printf ', file %s.yml' "${src#*#}")"
     info "Change:  in that repo (edit, commit, push); everyone gets it with ${C_ACCENT}dataden update${C_OFF}"
@@ -77,8 +78,8 @@ org_show() {
     echo
     return 0
   fi
-  if [[ -f $src ]] && ! cmp -s "$src" "$ORG_DIR/settings.yml"; then
-    warn "The file changed since the last update. Apply it: dataden update"
+  if org_install_pending; then
+    warn "It adds tools, extensions or certificates that aren't installed yet: run dataden update"
   fi
 
   echo
@@ -144,12 +145,12 @@ org_new() {
   printf '%s\n' "$file" >"$ORG_SOURCE_FILE"
   org_convert "$file"
   ok "Company settings started in $(tilde "$file"), and in use"
-  info "Fill in what applies, then run: ${C_ACCENT}dataden update${C_OFF}"
+  info "Fill in what applies. New tools and extensions install with: ${C_ACCENT}dataden update${C_OFF}"
   info "To share: put it in a private git repo; colleagues run: dataden org use <git URL>#$(basename "$file" .yml)"
 }
 
 org_remove() {
   [[ -s $ORG_SOURCE_FILE ]] || { ok "No company settings in use"; return 0; }
-  rm -rf "$ORG_SOURCE_FILE" "$ORG_DIR" "$STATE_DIR/org-repo"
+  rm -rf "$ORG_SOURCE_FILE" "$ORG_DIR" "$ORG_APPLIED" "$STATE_DIR/org-repo"
   ok "Company settings no longer used. What they installed (tools, extensions, certificates) stays."
 }

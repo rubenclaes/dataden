@@ -66,6 +66,43 @@ org_load() {
 }
 org_load
 
+# What the last `dataden update` installed from the company settings (tools, extensions, ...).
+ORG_APPLIED="$STATE_DIR/org-applied"
+ORG_INSTALLED=(Brewfile apt.txt vscode-extensions.txt mcp-config.json certs/company.crt)
+
+# org_refresh: the settings file is on this laptop and changed: read it again, so values such as the
+# service desk or Pulsar URL work right away. What has to be installed waits for dataden update.
+org_refresh() {
+  local src err
+  [[ -s $ORG_SOURCE_FILE ]] || return 0
+  src=$(head -n 1 "$ORG_SOURCE_FILE")
+  if [[ ! -f $src ]] || cmp -s "$src" "$ORG_DIR/settings.yml"; then return 0; fi
+  if err=$(org_convert "$src" 2>&1); then
+    org_load
+    ok "Read $(tilde "$src") again" >&2
+    if org_install_pending; then info "It adds tools, extensions or certificates: run ${C_ACCENT}dataden update${C_OFF}" >&2; fi
+  else
+    warn "$err" >&2
+    info "Still using the previous company settings until that's fixed." >&2
+  fi
+}
+
+# org_install_pending: true when the settings ask for tools, extensions, MCP servers or certificates
+# the last update didn't install.
+org_install_pending() {
+  local f
+  [[ -d $ORG_APPLIED ]] || return 1   # never updated with these settings yet: nothing to compare
+  for f in "${ORG_INSTALLED[@]}"; do
+    if [[ -e $ORG_DIR/$f || -e $ORG_APPLIED/$f ]] && ! cmp -s "$ORG_DIR/$f" "$ORG_APPLIED/$f"; then return 0; fi
+  done
+  return 1
+}
+
+org_mark_installed() {   # after an update: everything in the settings is installed
+  rm -rf "$ORG_APPLIED"
+  if [[ -d $ORG_DIR ]]; then cp -a "$ORG_DIR" "$ORG_APPLIED"; fi
+}
+
 # dataden's MCP servers plus the company's (company entries win), as one JSON file; prints its path.
 mcp_defaults() {
   local out="$STATE_DIR/mcp-defaults.json" org="$ORG_DIR/mcp-config.json"

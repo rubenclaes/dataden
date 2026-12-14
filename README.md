@@ -95,8 +95,9 @@ dataden org new              # or start them, in ~/dataden-settings
 dataden org                  # see what is set, and where to change it
 ```
 
-To change something, edit the file and run `dataden update`. Shared through a private git repo, a
-change reaches everyone with their next update. Working for several clients? Keep one file per
+To change something, edit the file: dataden picks it up right away, and `dataden update` installs
+new tools and extensions. Shared through a private git repo, a change reaches everyone with their
+next update. Working for several clients? Keep one file per
 client in that repo (`acme.yml`, `contoso.yml`) and pick one with `#`:
 `dataden org use https://github.com/you/dataden-settings.git#acme`.
 Every setting, explained: [docs/org-example.yml](docs/org-example.yml).

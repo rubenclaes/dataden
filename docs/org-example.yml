@@ -1,5 +1,5 @@
 # Company settings for dataden. Every line is optional.
-# Change something, then run: dataden update
+# Changes count right away; new tools, extensions and certificates install with: dataden update
 # No passwords or tokens here: those stay on each laptop (dataden login).
 
 name: Contoso

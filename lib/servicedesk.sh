@@ -39,7 +39,7 @@ cmd_desk() {
 # The portal from the settings: https://SITE/servicedesk/customer/portal/N -> DESK_SITE, DESK_PORTAL.
 desk_portal() {
   [[ -n ${ORG_SERVICE_DESK:-} ]] ||
-    die "No service desk in your company settings. Add a line like this to the settings file, then run dataden update:
+    die "No service desk in your company settings. Add a line like this to the settings file (dataden org shows where):
     service_desk: https://yourcompany.atlassian.net/servicedesk/customer/portal/1"
   [[ $ORG_SERVICE_DESK =~ ^https://([^/]+)/servicedesk/customer/portal/([0-9]+) ]] ||
     die "service_desk in your company settings isn't a portal link (…/servicedesk/customer/portal/N): $ORG_SERVICE_DESK"

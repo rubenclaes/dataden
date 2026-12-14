@@ -343,6 +343,7 @@ INFO
 
 cmd=${1:-help}
 shift || true
+if [[ $cmd != _complete && $cmd != update ]]; then org_refresh; fi
 case "$cmd" in
   update)    cmd_update "$@" ;;
   doctor)    cmd_doctor "$@" ;;

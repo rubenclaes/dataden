@@ -288,6 +288,13 @@ if git -C "$repo" commit -qm leak 2>/tmp/leak.log; then echo 'company secret pat
 says 'contoso-api-key' cat /tmp/leak.log
 ./install.sh --yes >/tmp/org.log   # remembered for later updates
 says 'Company settings: Contoso Test' cat /tmp/org.log
+# An edit counts right away; a new tool waits for dataden update.
+echo 'service_desk: https://contoso-test.atlassian.net/servicedesk/customer/portal/7' >>"$org"
+says 'portal/7' dataden org
+echo 'vscode_extensions: [hediet.vscode-drawio]' >>"$org"
+says "aren't installed yet" dataden org
+./install.sh --yes >/dev/null
+if grep -q "aren't installed yet" < <(dataden org 2>&1); then echo 'update did not install the new settings'; exit 1; fi
 # A mistake in the file is refused with what and where, and the settings in use stay.
 printf 'name: Typo\nbrwe: [kcat]\n' >/tmp/typo.yml
 if dataden org use /tmp/typo.yml >/tmp/org.log 2>&1; then echo 'a typo was accepted'; exit 1; fi

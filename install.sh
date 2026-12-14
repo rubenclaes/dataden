@@ -679,4 +679,5 @@ for fn in "${STAGES[@]}"; do
   "$fn"
   STAGE_SECONDS+=($((SECONDS - stage_start)))
 done
+org_mark_installed
 finish
