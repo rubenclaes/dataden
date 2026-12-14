@@ -43,6 +43,7 @@ Your team already has dataden settings? Add `-s -- --org <git URL>` after `bash`
 | `dataden pulsar topics\|peek\|stats` | Browse Pulsar, read-only. |
 | `dataden login` | Sign in to GitHub, Azure, Jira and Pulsar. |
 | `dataden jira [KEY-123/TEXT]` | Your open Jira work items, one of them, or a search. |
+| `dataden desk [all\|new]` | Your open service desk requests, or create one. |
 | `dataden log TEXT` | Note what you work on; `log week` adds up the hours. |
 | `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
 | `dataden share FILE` | Copy a file to your Windows Downloads. |
@@ -82,6 +83,7 @@ and company certificates, set once for everyone in one small file per company:
 ```yaml
 name: Contoso
 atlassian_site: contoso.atlassian.net
+service_desk: https://contoso.atlassian.net/servicedesk/customer/portal/1
 pulsar_url: https://pulsar.contoso.com:8443
 brew: [kcat]
 vscode_extensions: [hediet.vscode-drawio]

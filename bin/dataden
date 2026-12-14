@@ -21,6 +21,8 @@ source "$DATADEN_HOME/lib/accounts.sh"
 source "$DATADEN_HOME/lib/org.sh"
 # shellcheck source=lib/worklog.sh
 source "$DATADEN_HOME/lib/worklog.sh"
+# shellcheck source=lib/servicedesk.sh
+source "$DATADEN_HOME/lib/servicedesk.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
 on_exit() {
@@ -43,6 +45,7 @@ COMMAND_TABLE=(
   "Work"
   "login [SERVICE]|sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed|github azure jira pulsar"
   "jira [KEY-123/TEXT]|your open Jira work items, one of them, or a search|"
+  "desk [all|new TEXT]|your open service desk requests, or a new one|all new login"
   "log [TEXT]|note what you work on now; without text: your day so far|"
   "log week [last]|hours per task per day, for your time registration|last --csv"
   "convert FILE|Word, Excel, PowerPoint or PDF to Markdown|@files"
@@ -293,7 +296,8 @@ cmd_uninstall() {
   cat <<INFO
     Removes: dataden's shell setup (your previous ~/.zshrc comes back), its git defaults and
     secret check, the MCP servers it added (unless you changed them), the dataden command, and
-    what dataden saved: the Pulsar connection (with its token) and the company settings copy.
+    what dataden saved: the Pulsar connection (with its token), service desk sign-ins and the
+    company settings copy.
 
     Stays: installed tools (Homebrew packages, Azure CLI and Atlassian CLI with their package
     sources, VS Code extensions), usage tracking switched off in each tool, ~/.zshrc.local,
@@ -350,6 +354,7 @@ case "$cmd" in
   report)    cmd_report "$@" ;;
   login)     cmd_login "$@" ;;
   jira)      cmd_jira "$@" ;;
+  desk)      cmd_desk "$@" ;;
   convert)   cmd_convert "$@" ;;
   share)     cmd_share "$@" ;;
   uninstall) cmd_uninstall "$@" ;;

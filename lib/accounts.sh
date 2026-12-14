@@ -92,7 +92,8 @@ cmd_login() {
       azure|az) login_run azure ;;
       atlassian|jira|confluence) login_run atlassian "${2:-}" ;;
       pulsar) login_run pulsar ;;
-      *) die "Usage: dataden login [github | azure | jira [--token] | pulsar]" ;;
+      desk|servicedesk) desk_login ;;
+      *) die "Usage: dataden login [github | azure | jira [--token] | pulsar | desk]" ;;
     esac
     return
   fi

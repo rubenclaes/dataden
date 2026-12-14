@@ -111,7 +111,7 @@ says 'Did you mean: dataden memory' dataden memroy
 # Tab completion comes from the same command list as help.
 # Every row of that list has exactly three fields (a | in a usage would split it).
 awk '/^COMMAND_TABLE=\(/,/^\)/ { n = gsub(/\|/, "|"); if (n != 0 && n != 2) bad = 1 } END { exit bad }' ~/dataden/bin/dataden
-[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira log convert share update doctor certs clean memory backup report org version uninstall" ]]
+[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira desk log convert share update doctor certs clean memory backup report org version uninstall" ]]
 [[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
 [[ $(dataden _complete spec diff old.yaml) == @spec ]]
 [[ $(dataden _complete jira) == find ]]
@@ -184,6 +184,10 @@ acli --version >/dev/null
 have_xdg_open=$(command -v xdg-open) && [[ -n $have_xdg_open ]]   # acli's browser sign-in needs it
 if dataden jira >/tmp/jira.log 2>&1; then echo 'jira worked without sign-in?'; exit 1; fi
 grep -q 'dataden login jira' /tmp/jira.log
+# desk: without a service_desk in the company settings, says how to add one.
+if dataden desk >/tmp/desk.log 2>&1; then echo 'desk worked without settings?'; exit 1; fi
+grep -q 'service_desk:' /tmp/desk.log
+[[ $(dataden _complete desk | paste -sd' ' -) == 'all new login' ]]
 
 # certs: a company CA (like a TLS-inspecting proxy) becomes trusted by curl, Node, Python and Java.
 ca=$(mktemp -d)
@@ -245,6 +249,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out /tmp/contoso.cr
 cat >"$org" <<'EOF'
 name: Contoso Test
 atlassian_site: contoso-test.atlassian.net
+service_desk: https://contoso-test.atlassian.net/servicedesk/customer/portal/3
 pulsar_url: http://127.0.0.1:9
 network_checks:
   Example site: https://example.com
@@ -272,6 +277,8 @@ says 'Example site' cat /tmp/net.log
 says 'Company settings: Contoso Test' dataden doctor
 says 'contoso-test.atlassian.net' dataden org
 says 'contoso-docs' dataden org
+says 'portal/3' dataden org
+says 'dataden desk login' dataden desk </dev/null   # settings found; asks to sign in
 says '127.0.0.1:9' dataden pulsar topics acme/events   # the company Pulsar URL is the default
 repo=$(mktemp -d)
 git -C "$repo" init -q
@@ -285,6 +292,9 @@ says 'Company settings: Contoso Test' cat /tmp/org.log
 printf 'name: Typo\nbrwe: [kcat]\n' >/tmp/typo.yml
 if dataden org use /tmp/typo.yml >/tmp/org.log 2>&1; then echo 'a typo was accepted'; exit 1; fi
 says 'unknown setting "brwe"' cat /tmp/org.log
+printf 'service_desk: https://contoso.atlassian.net/browse/X-1\n' >/tmp/typo.yml
+if dataden org use /tmp/typo.yml >/tmp/org.log 2>&1; then echo 'a wrong service_desk was accepted'; exit 1; fi
+says "service_desk: expected the portal's link" cat /tmp/org.log
 says 'Company settings: Contoso Test' dataden org
 # One git repo with a file per company: URL#name picks name.yml.
 multi=$(mktemp -d)

@@ -51,7 +51,7 @@ org_convert() {
 # parsed, never run.
 org_load() {
   local key val
-  ORG_NAME="" ORG_ATLASSIAN_SITE="" ORG_GITHUB_HOST="" ORG_PULSAR_ADMIN_URL="" ORG_WSL_MEMORY="" ORG_WSL_NETWORKING="" ORG_NET_CHECKS=""
+  ORG_NAME="" ORG_ATLASSIAN_SITE="" ORG_SERVICE_DESK="" ORG_GITHUB_HOST="" ORG_PULSAR_ADMIN_URL="" ORG_WSL_MEMORY="" ORG_WSL_NETWORKING="" ORG_NET_CHECKS=""
   [[ -f $ORG_DIR/org.conf ]] || return 0
   while IFS='=' read -r key val; do
     key=${key//[[:space:]]/}
@@ -60,7 +60,7 @@ org_load() {
     val=${val%"${val##*[![:space:]]}"}
     [[ $val == \"*\" || $val == \'*\' ]] && val=${val:1:${#val}-2}
     case $key in
-      NAME|ATLASSIAN_SITE|GITHUB_HOST|PULSAR_ADMIN_URL|WSL_MEMORY|WSL_NETWORKING|NET_CHECKS) printf -v "ORG_$key" '%s' "$val" ;;
+      NAME|ATLASSIAN_SITE|SERVICE_DESK|GITHUB_HOST|PULSAR_ADMIN_URL|WSL_MEMORY|WSL_NETWORKING|NET_CHECKS) printf -v "ORG_$key" '%s' "$val" ;;
     esac
   done < <(grep -E '^[[:space:]]*[A-Z_]+[[:space:]]*=' "$ORG_DIR/org.conf")
 }

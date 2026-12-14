@@ -3,7 +3,7 @@
 # (see docs/org-example.yml), on disk or in a git repo. Every `dataden update` reads it again.
 
 # Shown as in the file: org.conf name -> settings file key.
-ORG_KEYS=(NAME:name ATLASSIAN_SITE:atlassian_site GITHUB_HOST:github_host PULSAR_ADMIN_URL:pulsar_url
+ORG_KEYS=(NAME:name ATLASSIAN_SITE:atlassian_site SERVICE_DESK:service_desk GITHUB_HOST:github_host PULSAR_ADMIN_URL:pulsar_url
   WSL_MEMORY:wsl_memory WSL_NETWORKING:wsl_networking NET_CHECKS:network_checks)
 
 org_usage() {

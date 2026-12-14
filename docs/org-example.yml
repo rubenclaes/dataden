@@ -5,6 +5,7 @@
 name: Contoso
 
 atlassian_site: contoso.atlassian.net          # dataden login jira suggests it, doctor checks it
+service_desk: https://contoso.atlassian.net/servicedesk/customer/portal/1   # for dataden desk
 github_host: github.contoso.com                # GitHub Enterprise only; leave out for github.com
 pulsar_url: https://pulsar.contoso.com:8443    # dataden login pulsar suggests it
 

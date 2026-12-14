@@ -17,6 +17,7 @@ import yaml
 TEXT = {   # key -> org.conf name
     "name": "NAME",
     "atlassian_site": "ATLASSIAN_SITE",
+    "service_desk": "SERVICE_DESK",
     "github_host": "GITHUB_HOST",
     "pulsar_url": "PULSAR_ADMIN_URL",
     "wsl_memory": "WSL_MEMORY",
@@ -67,6 +68,9 @@ def convert(settings, out):
         raise Bad(f"unknown setting \"{unknown[0]}\". Known: {', '.join(KNOWN)}")
     s = {k: v for k, v in settings.items() if v is not None}   # "key:" with nothing after = not set
 
+    if "service_desk" in s and not re.fullmatch(r"https://[A-Za-z0-9.-]+/servicedesk/customer/portal/[0-9]+/?",
+                                                  text("service_desk", s["service_desk"])):
+        raise Bad("service_desk: expected the portal's link, like https://acme.atlassian.net/servicedesk/customer/portal/1")
     conf = []
     for key, name in TEXT.items():
         if key in s:
