@@ -22,8 +22,8 @@ Usage: ./install.sh [options]
       --dry-run        run the checks and questions, show the plan, change nothing
       --skip-vscode    don't install VS Code extensions or settings
       --no-windows     don't run the Windows-side setup (font, VS Code WSL extension)
-      --org SOURCE     company settings: a git URL or folder with org.conf and friends
-                       (see docs/org-example). Remembered for later updates.
+      --org SOURCE     company settings: a .yml file, a git URL, or URL#name for name.yml
+                       in a repo (see docs/org-example.yml). Remembered for later updates.
   -h, --help           show this help
 EOF
 }
@@ -217,19 +217,23 @@ step_apt() {
   if [[ ${n:-0} -gt 0 ]]; then ok "Ubuntu: $n package(s) updated"; else ok "Ubuntu packages up to date"; fi
 }
 
-# Company settings: fetch them (git URL or folder), then apply what has to come early: company
+# Company settings: fetch the file (on disk or in a git repo), then apply what has to come early: company
 # certificates (so downloads work behind a TLS-inspecting proxy), extra Ubuntu packages and WSL defaults.
 step_org() {
   stage
-  local src
+  local src file
   src=$(head -n 1 "$ORG_SOURCE_FILE")
-  if [[ -d $src ]]; then
-    rm -rf "$ORG_DIR.new" && cp -a "$src" "$ORG_DIR.new" && rm -rf "$ORG_DIR" && mv "$ORG_DIR.new" "$ORG_DIR"
+  if [[ -f $src ]]; then
+    file=$src
+  elif [[ -d $src ]]; then
+    warn "Company settings are one .yml file now, and $(tilde "$src") is a folder"
+    info "Example: docs/org-example.yml. Then: dataden org use FILE"
+    return 0
   else
-    # A git repo, or one folder in it (URL#folder): one repo can hold the settings of several companies.
-    local url=${src%%#*} sub="" repo="$STATE_DIR/org-repo"
-    if [[ $src == *'#'* ]]; then sub=${src#*#}; fi
-    [[ $sub != *..* ]] || { warn "Company settings: \"$sub\" isn't a folder name"; return 0; }
+    # A git repo with one settings file, or one per company: URL#acerta means acerta.yml.
+    local url=${src%%#*} name="" repo="$STATE_DIR/org-repo"
+    if [[ $src == *'#'* ]]; then name=${src#*#}; fi
+    [[ $name =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ || -z $name ]] || { warn "Company settings: \"$name\" isn't a name"; return 0; }
     if [[ -d $repo/.git && $(git -C "$repo" remote get-url origin 2>/dev/null) == "$url" ]]; then
       run_quiet --soft "Updating company settings" env GIT_TERMINAL_PROMPT=0 git -C "$repo" pull --ff-only ||
         warn "Could not update the company settings; using the last ones"
@@ -241,25 +245,26 @@ step_org() {
         return 0
       fi
     fi
-    if [[ ! -d $repo/$sub ]]; then
-      warn "No folder \"$sub\" in $url. It has: $(find "$repo" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f ')"
+    local found=()
+    mapfile -t found < <(find "$repo" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) ! -name '.*' -printf '%f\n' | sort)
+    if [[ -n $name ]]; then
+      file=$repo/$name.yml
+      [[ -f $file ]] || file=$repo/$name.yaml
+    elif ((${#found[@]} == 1)); then
+      file=$repo/${found[0]}
+    fi
+    if [[ ! -f ${file:-} ]]; then
+      if [[ -n $name ]]; then warn "No $name.yml in $url"; else warn "Which company? $url has ${#found[@]} settings files"; fi
+      if ((${#found[@]})); then info "Pick one: dataden org use $url#$(sed -E 's/\.ya?ml$//' <<<"${found[0]}")   (it has: ${found[*]})"; fi
       return 0
     fi
-    rm -rf "$ORG_DIR.new" && cp -a "$repo/${sub:-.}" "$ORG_DIR.new" && rm -rf "$ORG_DIR.new/.git" &&
-      rm -rf "$ORG_DIR" && mv "$ORG_DIR.new" "$ORG_DIR"
   fi
+  org_convert "$file" || { warn "Company settings not applied: fix the file, then run dataden update"; return 0; }
   org_load
-  ok "Company settings: ${ORG_NAME:-$(basename "$src" .git)}"
+  ok "Company settings: ${ORG_NAME:-$(basename "$file" .yml)}"
 
-  if compgen -G "$ORG_DIR/certs/*.crt" >/dev/null || compgen -G "$ORG_DIR/certs/*.pem" >/dev/null; then
-    local bundle
-    bundle=$(mktemp)
-    local f
-    for f in "$ORG_DIR"/certs/*.crt "$ORG_DIR"/certs/*.pem; do
-      if [[ -f $f ]]; then cat "$f"; fi
-    done >"$bundle"
-    "$DATADEN_HOME/bin/dataden" certs --from "$bundle" || warn "Could not add the company certificates"
-    rm -f "$bundle"
+  if [[ -f $ORG_DIR/certs/company.crt ]]; then
+    "$DATADEN_HOME/bin/dataden" certs --from "$ORG_DIR/certs/company.crt" || warn "Could not add the company certificates"
   fi
   if [[ -s $ORG_DIR/apt.txt ]]; then
     local pkgs=()
@@ -650,7 +655,7 @@ NEXT
 
 check_system
 interview
-if [[ -d $NEW_ORG ]]; then NEW_ORG=$(cd "$NEW_ORG" && pwd); fi   # a folder: remember where it is
+if [[ -e $NEW_ORG ]]; then NEW_ORG=$(realpath "$NEW_ORG"); fi   # a file: remember where it is
 if [[ -n $NEW_ORG && $DRY_RUN -eq 0 ]]; then mkdir -p "$STATE_DIR" && printf '%s\n' "$NEW_ORG" >"$ORG_SOURCE_FILE"; fi
 
 STAGES=(step_apt)

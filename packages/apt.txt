@@ -11,6 +11,7 @@ openssl           # dataden certs
 locales
 procps
 python3
+python3-yaml      # reads the company settings file (dataden org)
 python3-venv      # isolated Python environments, without modifying system Python
 sqlite3           # SQLite command line, also used by the VS Code SQLite extension
 unzip

@@ -30,15 +30,28 @@ is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; }
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 
-# Company settings (dataden org use SOURCE): a git repo or folder, copied here on every update.
+# Company settings (dataden org use SOURCE): one .yml file, on disk or in a git repo. Every update
+# turns it into the files in $ORG_DIR (lib/org-settings.py), which the rest of dataden applies.
 ORG_DIR="$STATE_DIR/org"
 ORG_SOURCE_FILE="$STATE_DIR/org-source"
 
+# org_convert FILE [DIR]: check a settings file and turn it into DIR (default $ORG_DIR). A file with a
+# mistake changes nothing: the message says what and where.
+org_convert() {
+  local out=${2:-$ORG_DIR}
+  rm -rf "$out.new"
+  if ! /usr/bin/python3 -I "$DATADEN_HOME/lib/org-settings.py" "$1" "$out.new"; then
+    rm -rf "$out.new"
+    return 1
+  fi
+  rm -rf "$out" && mv "$out.new" "$out"
+}
+
 # Reads $ORG_DIR/org.conf into ORG_* variables. Only known keys, values taken literally: the file is
 # parsed, never run.
-ORG_NAME="" ORG_ATLASSIAN_SITE="" ORG_GITHUB_HOST="" ORG_PULSAR_ADMIN_URL="" ORG_WSL_MEMORY="" ORG_WSL_NETWORKING="" ORG_NET_CHECKS=""
 org_load() {
   local key val
+  ORG_NAME="" ORG_ATLASSIAN_SITE="" ORG_GITHUB_HOST="" ORG_PULSAR_ADMIN_URL="" ORG_WSL_MEMORY="" ORG_WSL_NETWORKING="" ORG_NET_CHECKS=""
   [[ -f $ORG_DIR/org.conf ]] || return 0
   while IFS='=' read -r key val; do
     key=${key//[[:space:]]/}

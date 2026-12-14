@@ -1,0 +1,41 @@
+# Company settings for dataden. Every line is optional.
+# Change something, then run: dataden update
+# No passwords or tokens here: those stay on each laptop (dataden login).
+
+name: Contoso
+
+atlassian_site: contoso.atlassian.net          # dataden login jira suggests it, doctor checks it
+github_host: github.contoso.com                # GitHub Enterprise only; leave out for github.com
+pulsar_url: https://pulsar.contoso.com:8443    # dataden login pulsar suggests it
+
+wsl_memory: 8GB              # WSL defaults, only where someone hasn't set their own
+wsl_networking: mirrored     # (they apply after: wsl --shutdown)
+
+network_checks:              # extra connections for dataden doctor to check
+  Artifactory: https://artifactory.contoso.com
+  Schema registry: https://schemas.contoso.com
+
+vscode_extensions:           # the id from the Marketplace page
+  - hediet.vscode-drawio
+
+brew:                        # extra command-line tools (as in: brew install kcat)
+  - kcat
+
+apt:                         # extra Ubuntu packages
+  - jq
+
+mcp_servers:                 # extra MCP servers for Copilot and Claude Code
+  contoso-docs:
+    type: http
+    url: https://mcp.contoso.com/docs
+
+secret_patterns:             # internal token formats the commit check should catch
+  - id: contoso-api-key
+    regex: 'CTS-[0-9a-f]{32}'
+    keywords: [cts-]
+
+# Company root certificates (ask IT), pasted as they are:
+# certificates: |
+#   -----BEGIN CERTIFICATE-----
+#   MIIDdzCCAl+gAwIBAgIE...
+#   -----END CERTIFICATE-----
