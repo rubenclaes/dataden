@@ -63,7 +63,7 @@ expect "wrong token: friendly error"           "Check your token" "$out"
 out=$(PULSAR_ADMIN_URL=http://127.0.0.1:1 dd topics acme/events || true)
 expect "unreachable: friendly error"           "Can't reach" "$out"
 out=$(env -u PULSAR_ADMIN_URL bin/dataden pulsar topics acme/events 2>&1 || true)
-expect "no config: points to setup"            "dataden pulsar setup" "$out"
+expect "no config: points to setup"            "dataden login pulsar" "$out"
 
 # setup writes a private config file, and the token is never passed on a command line.
 printf 'https://pulsar.example.com:8443/\nmy-token\n' | env -u PULSAR_ADMIN_URL -u PULSAR_TOKEN bin/dataden pulsar setup >/dev/null 2>&1

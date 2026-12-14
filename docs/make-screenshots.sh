@@ -8,4 +8,4 @@ export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$out/screenshots"
 shot() { uv run -q --python 3.12 --with pyte --with pillow docs/make-demo.py --scene "$1" --cols "$2" --out "$3" "${@:4}"; }
 shot main 100 "$out/screenshot.png" --rows 60
-for scene in doctor spec-check spec-diff pulsar convert net login memory; do shot "$scene" 92 "$out/screenshots/$scene.png"; done
+for scene in doctor org spec-check spec-diff pulsar convert login memory; do shot "$scene" 92 "$out/screenshots/$scene.png"; done

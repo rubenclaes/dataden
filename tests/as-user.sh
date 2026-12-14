@@ -109,7 +109,7 @@ says() {
 says 'convert FILE' dataden help
 says 'Did you mean: dataden memory' dataden memroy
 # Tab completion comes from the same command list as help.
-[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira convert share update doctor net certs clean memory backup report windows welcome changelog version uninstall" ]]
+[[ $(dataden _complete | cut -d: -f1 | paste -sd' ' -) == "spec pulsar login jira convert share update doctor certs clean memory backup report org version windows uninstall" ]]
 [[ $(dataden _complete pulsar | paste -sd' ' -) == 'topics peek stats setup' ]]
 [[ $(dataden _complete spec diff old.yaml) == @spec ]]
 [[ $(dataden _complete jira) == find ]]
@@ -145,9 +145,10 @@ if grep -qE 'node_modules|\.ssh|\.cache/|pulsar.env' /tmp/backup.list; then echo
 dataden share ~/projects/demo/data.csv >/dev/null && [[ -f ~/Downloads/data.csv ]]
 (cd /tmp && dataden report >/dev/null)
 says doctor.txt unzip -l /tmp/dataden-report-*.zip
-says network.txt unzip -l /tmp/dataden-report-*.zip
+says 'GitHub API' unzip -p /tmp/dataden-report-*.zip doctor.txt   # the connections are in it
 
-# net: every check runs (in parallel) and GitHub answers.
+# doctor checks the connections too (in parallel); net still shows them alone.
+says '✓ GitHub ' dataden doctor
 dataden net >/tmp/net.log || true
 grep -q '✓ GitHub ' /tmp/net.log
 
@@ -247,6 +248,8 @@ dataden net >/tmp/net.log 2>&1 || true
 says 'contoso-test.atlassian.net' cat /tmp/net.log
 says 'Example site' cat /tmp/net.log
 says 'Company settings: Contoso Test' dataden doctor
+says 'contoso-test.atlassian.net' dataden org
+says 'contoso-docs' dataden org
 says '127.0.0.1:9' dataden pulsar topics acme/events   # the company Pulsar URL is the default
 repo=$(mktemp -d)
 git -C "$repo" init -q
@@ -257,6 +260,17 @@ says 'contoso-api-key' cat /tmp/leak.log
 ./install.sh --yes >/tmp/org.log   # remembered for later updates
 says 'Company settings: Contoso Test' cat /tmp/org.log
 rm -rf "$org" "$repo"
+# org new starts a folder that parses, with nothing switched on but the name, and uses it.
+dataden org remove >/dev/null
+dataden org new /tmp/new-org "New Team" >/dev/null
+says 'Company settings: New Team' dataden org
+[[ -f /tmp/new-org/vscode-extensions.txt && -f /tmp/new-org/Brewfile && -d /tmp/new-org/certs ]]
+[[ $(grep -E '^[A-Z_]+=' /tmp/new-org/org.conf) == 'NAME="New Team"' ]]
+jq -e '.mcpServers == {}' /tmp/new-org/mcp-config.json >/dev/null
+if dataden org new /tmp/other-org >/dev/null 2>&1; then echo 'org new replaced settings in use'; exit 1; fi
+dataden org remove >/dev/null
+says 'Company settings: none' dataden org
+rm -rf /tmp/new-org
 
 # Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
 jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&

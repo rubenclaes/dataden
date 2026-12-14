@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dataden: keep your data den installed, updated and healthy.
+# dataden: set up, update and check a technical analyst's workstation on Ubuntu (WSL).
 set -euo pipefail
 
 DATADEN_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -17,6 +17,8 @@ source "$DATADEN_HOME/lib/network.sh"
 source "$DATADEN_HOME/lib/housekeeping.sh"
 # shellcheck source=lib/accounts.sh
 source "$DATADEN_HOME/lib/accounts.sh"
+# shellcheck source=lib/org.sh
+source "$DATADEN_HOME/lib/org.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
 on_exit() {
@@ -36,7 +38,6 @@ COMMAND_TABLE=(
   "pulsar topics T/NS|list the topics in a namespace|"
   "pulsar peek TOPIC [N]|show the first N messages (--latest for the newest), read-only|"
   "pulsar stats TOPIC|message count, size and backlog per subscription|"
-  "pulsar setup|save the Pulsar admin URL and token|"
   "Work"
   "login [SERVICE]|sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed|github azure jira pulsar"
   "jira [KEY-123]|your open Jira work items, or one of them|"
@@ -45,24 +46,26 @@ COMMAND_TABLE=(
   "share FILE|copy to your Windows Downloads and show it in Explorer|@files"
   "Keep it running"
   "update|the latest tools, settings and fixes|"
-  "doctor|check that everything works|"
-  "net|check the connections you need (GitHub, Azure, Atlassian, packages)|"
+  "doctor|check that everything works, connections included|"
   "certs [--from FILE]|trust your company's certificates (fixes \"certificate not trusted\")|--from --list --remove"
   "clean [--compact]|free disk space (and give it back to Windows)|--compact"
   "memory [8GB]|memory use, and WSL's limit|4GB 6GB 8GB 12GB 16GB default free"
   "backup [--full]|your projects and settings, to Documents\\dataden-backups|--full"
   "report|a zip for IT or a colleague, on your Desktop|"
-  "windows|Windows side: Terminal, Nerd Font, VS Code WSL extension|"
+  "Company settings"
+  "org|what your team set up, and where to change it|"
+  "org new [FOLDER]|start settings for your team|@files"
+  "org use SOURCE|use your team's settings, from a git URL or folder|@files"
   "More"
-  "welcome|logo, greeting and a tip (first terminal of the day)|"
-  "changelog|what changed recently|"
-  "version|which version you have|"
+  "version|which version you have, and what changed recently|"
+  "windows|Windows side: Terminal, Nerd Font, VS Code WSL extension|"
   "uninstall|remove dataden's shell, git and MCP setup|"
 )
 
 # Command names in table order, then the ones help doesn't list.
 mapfile -t COMMANDS < <(printf '%s\n' "${COMMAND_TABLE[@]}" | sed -n 's/^\([a-z]*\)[ |].*/\1/p' | awk '!seen[$0]++')
-COMMANDS+=(logo help)
+# Still work, not listed: merged into another command, or used by dataden itself.
+COMMANDS+=(net changelog welcome logo help)
 
 _help_section() { printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
 _help() { printf '    %s%-22s%s %s\n' "$C_ACCENT" "$1" "$C_OFF" "$2"; }
@@ -71,7 +74,7 @@ usage() {
   local row rest
   printf '\n  '
   if [[ -n $C_OFF ]]; then _logo_spark 8; printf '  '; fi
-  printf '%sdataden%s %s· a cozy den for your data%s\n' "$C_BOLD" "$C_OFF" "$C_DIM" "$C_OFF"
+  printf '%sdataden%s %s· %s%s\n' "$C_BOLD" "$C_OFF" "$C_DIM" "$LOGO_TAGLINE" "$C_OFF"
   printf '  %sUsage: dataden <command>%s\n' "$C_DIM" "$C_OFF"
   for row in "${COMMAND_TABLE[@]}"; do
     if [[ $row != *'|'* ]]; then _help_section "$row"; continue; fi
@@ -209,8 +212,13 @@ cmd_doctor() {
     section "Company"
     suggest "Company settings: ${ORG_NAME:-$(head -n 1 "$ORG_SOURCE_FILE")}" '[[ -d $ORG_DIR ]]' 'sign in (dataden login github), then: dataden update'
   fi
-  section "Connections"
-  optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden pulsar setup'
+  if [[ $quiet -eq 0 ]]; then
+    section "Connections"
+    net_report || true
+    n_ok=$((n_ok + NET_OK)) n_todo=$((n_todo + NET_FAILED))
+  fi
+  section "Accounts and updates"
+  optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden login pulsar'
   optional "Logged in to GitHub"             'gh auth status' 'gh auth login'
   suggest "Up to date with GitHub"           'repo_up_to_date' 'run: dataden update'
 
@@ -246,6 +254,12 @@ nerd_font_installed() {
 repo_up_to_date() {
   GIT_TERMINAL_PROMPT=0 git -C "$DATADEN_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
   [[ $(git -C "$DATADEN_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
+}
+
+cmd_version() {
+  echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)"
+  printf '\n  %sRecent changes%s\n' "$C_BOLD" "$C_OFF"
+  git -C "$DATADEN_HOME" --no-pager log --format="    %as  %s" -10
 }
 
 cmd_windows() {
@@ -341,10 +355,10 @@ case "$cmd" in
   uninstall) cmd_uninstall "$@" ;;
   pulsar)    cmd_pulsar "$@" ;;
   spec)      cmd_spec "$@" ;;
+  org)       cmd_org "$@" ;;
   logo)      show_logo ;;
   welcome)   show_welcome ;;
-  changelog) git -C "$DATADEN_HOME" --no-pager log --format='%as  %s' -20 ;;
-  version)   echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
+  version|changelog) cmd_version ;;
   help|-h|--help) usage ;;
   _complete) complete_next "$@" ;;
   *) guess=$(closest_command "$cmd")

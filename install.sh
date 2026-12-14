@@ -196,7 +196,7 @@ get_sudo() {
 fetch() {
   curl -fsSL --connect-timeout 15 --retry 2 "$1" && return 0
   fail "Could not download $1"
-  info "To see which connections work: $(tilde "$DATADEN_HOME")/bin/dataden net   (company proxy? dataden certs)" >&2
+  info "To see which connections work: $(tilde "$DATADEN_HOME")/bin/dataden doctor   (company proxy? dataden certs)" >&2
   return 1
 }
 
@@ -624,7 +624,7 @@ ${C_BOLD}${C_GREEN}dataden is ready${C_OFF} ${C_DIM}(took $(fmt_duration "$elaps
   Open a new Ubuntu terminal, then try:
 
     ${C_ACCENT}dataden spec check${C_OFF}          validate the AsyncAPI/OpenAPI files in a folder
-    ${C_ACCENT}dataden pulsar topics T/NS${C_OFF}  list Pulsar topics$([[ $DO_PULSAR -eq 0 ]] && printf ' (first: dataden pulsar setup)')
+    ${C_ACCENT}dataden pulsar topics T/NS${C_OFF}  list Pulsar topics$([[ $DO_PULSAR -eq 0 ]] && printf ' (first: dataden login pulsar)')
     ${C_ACCENT}csv data.csv${C_OFF}                scroll through a CSV file
     ${C_ACCENT}uv venv${C_OFF}                     an isolated Python environment for a project
     ${C_ACCENT}dataden help${C_OFF}                everything else

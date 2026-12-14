@@ -2,7 +2,7 @@
 # `dataden pulsar`: read-only browsing of a Pulsar cluster through its admin REST API (curl + jq).
 # Nothing here creates subscriptions, consumes, acknowledges or produces messages.
 #
-# Connection: ~/.config/dataden/pulsar.env (written by `dataden pulsar setup`, readable only by you),
+# Connection: ~/.config/dataden/pulsar.env (written by `dataden login pulsar`, readable only by you),
 # or the environment variables PULSAR_ADMIN_URL, PULSAR_TOKEN and optionally PULSAR_CA_FILE.
 
 PULSAR_CONF="$STATE_DIR/pulsar.env"
@@ -11,13 +11,14 @@ pulsar_usage() {
   cat <<EOF
 dataden pulsar: look at Pulsar topics and messages (read-only)
 
-  dataden pulsar setup                     save the admin URL and token (asked once)
   dataden pulsar topics TENANT/NAMESPACE   list topics
   dataden pulsar peek TOPIC [N] [--latest] show the first N messages (default 5), or the newest with --latest
   dataden pulsar stats TOPIC               message count, storage and backlog per subscription
 
 TOPIC is tenant/namespace/topic or persistent://tenant/namespace/topic.
 Partitioned topics: peek shows partition 0; pick another with --partition P.
+
+First connect once: dataden login pulsar
 EOF
 }
 
@@ -27,7 +28,7 @@ pulsar_load() {
     source "$PULSAR_CONF"
   fi
   PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-$ORG_PULSAR_ADMIN_URL}   # the company default, until you set your own
-  [[ -n ${PULSAR_ADMIN_URL:-} ]] || die "No Pulsar connection yet. Run: dataden pulsar setup"
+  [[ -n ${PULSAR_ADMIN_URL:-} ]] || die "No Pulsar connection yet. Run: dataden login pulsar"
   PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL%/}
 }
 
@@ -50,8 +51,8 @@ pulsar_fail() {   # explain an HTTP status in plain words
   local detail=""
   [[ -n $body && -s $body ]] && detail=$(jq -r '.reason // empty' "$body" 2>/dev/null || true)
   case $status in
-    000) die "Can't reach $PULSAR_ADMIN_URL. On the VPN? Check the URL with: dataden pulsar setup" ;;
-    401|403) die "Not allowed to read $what ($status). Check your token: dataden pulsar setup" ;;
+    000) die "Can't reach $PULSAR_ADMIN_URL. On the VPN? Check the URL with: dataden login pulsar" ;;
+    401|403) die "Not allowed to read $what ($status). Check your token: dataden login pulsar" ;;
     404) die "$what not found.${detail:+ $detail}" ;;
     *) die "Pulsar said $status for $what.${detail:+ $detail}" ;;
   esac

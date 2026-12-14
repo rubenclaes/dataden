@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# dataden net | certs: check the connections analysts need, and trust company root certificates
+# Connections (part of dataden doctor; `dataden net` alone) and dataden certs: check the connections
+# analysts need, and trust company root certificates
 # (TLS-inspecting proxies such as Zscaler or Netskope) in Ubuntu and the tools that bring their own.
 
 NET_CHECKS=(
@@ -36,6 +37,16 @@ net_problem() {   # plain words for a curl exit code
 }
 
 cmd_net() {
+  step "Network check"
+  net_report || { echo; return 1; }
+  ok "All $NET_OK connections work"
+  echo
+}
+
+# net_report: one line per connection, then what to do about failures. Sets NET_OK and NET_FAILED;
+# returns 1 when something can't be reached.
+NET_OK=0 NET_FAILED=0
+net_report() {
   local checks=("${NET_CHECKS[@]}") i tmp name url rc secs failed=0 untrusted=0 unreachable=0
   if [[ -z ${PULSAR_ADMIN_URL:-} && -f $PULSAR_CONF ]]; then
     # shellcheck disable=SC1090
@@ -52,7 +63,6 @@ cmd_net() {
     for i in "${extra[@]}"; do [[ $i == *'|http'* ]] && checks+=("$i"); done
   fi
 
-  step "Network check"
   tmp=$(mktemp -d)
   for i in "${!checks[@]}"; do net_probe "${checks[i]#*|}" >"$tmp/$i" & done   # all at once: ~5s, not a minute
   wait
@@ -74,9 +84,10 @@ cmd_net() {
   local proxy=${HTTPS_PROXY:-${https_proxy:-}} mode="NAT (default)" conf
   conf=$(wslconfig_path)
   if [[ -n $conf ]] && grep -qiE '^[[:space:]]*networkingMode[[:space:]]*=[[:space:]]*mirrored' "$conf" 2>/dev/null; then mode=mirrored; fi
-  echo
+  # shellcheck disable=SC2034  # read by cmd_doctor
+  NET_OK=$((${#checks[@]} - failed)) NET_FAILED=$failed
   info "${C_DIM}DNS server: $(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)   Proxy: ${proxy:-none}$(is_wsl && printf '   WSL networking: %s' "$mode")${C_OFF}"
-  if ((failed == 0)); then ok "All ${#checks[@]} connections work"; echo; return 0; fi
+  ((failed)) || return 0
   if ((untrusted)); then
     warn "A company proxy is probably inspecting secure connections. Fix: dataden certs"
   fi
@@ -85,7 +96,6 @@ cmd_net() {
   elif ((unreachable)); then
     warn "Some servers can't be reached: check the VPN, or ask IT whether they're blocked."
   fi
-  echo
   return 1
 }
 

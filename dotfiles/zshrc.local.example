@@ -6,5 +6,5 @@
 #   export DATADEN_LOGO=static     # welcome screen without animation
 #   export DATADEN_LOGO=never      # or: always; default: first terminal of the day
 #
-# Don't put passwords or tokens here: use `dataden pulsar setup` for Pulsar, and a git-ignored
+# Don't put passwords or tokens here: use `dataden login pulsar` for Pulsar, and a git-ignored
 # .env file in a project for anything else.

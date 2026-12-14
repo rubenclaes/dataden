@@ -217,9 +217,8 @@ cmd_report() {
   file="$dir/dataden-report-$(date +%Y-%m-%d-%H%M).zip"
   tmp=$(mktemp -d)
   step "Collecting a support report"
-  "$self" doctor >"$tmp/doctor.txt" 2>&1 || true
-  run_quiet --soft "Checking the network" "$self" net || true
-  cp "$LAST_OUTPUT" "$tmp/network.txt"
+  run_quiet --soft "Running the health check, connections included" "$self" doctor || true
+  cp "$LAST_OUTPUT" "$tmp/doctor.txt"
   {
     echo "== dataden";  "$self" version; git -C "$DATADEN_HOME" log --format='%h %as %s' -5
     echo; echo "== system"; date; uname -a; grep PRETTY_NAME /etc/os-release
@@ -235,6 +234,6 @@ cmd_report() {
   (cd "$tmp" && zip -qr "$file" .)
   rm -rf "$tmp"
   ok "Saved $(display_path "$file")"
-  info "${C_DIM}Attach it when you ask IT or a colleague for help. It holds the doctor and network checks,${C_OFF}"
+  info "${C_DIM}Attach it when you ask IT or a colleague for help. It holds the health and network checks,${C_OFF}"
   info "${C_DIM}versions and the last install log (passwords and tokens masked); nothing from your projects.${C_OFF}"
 }

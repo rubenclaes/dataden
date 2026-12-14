@@ -17,7 +17,7 @@ LOGO_PALETTE=(51 45 39 33 63 99 135 171 207 213)          # cyan -> blue -> purp
 LOGO_BARS=(▁ ▂ ▃ ▄ ▅ ▆ ▇ █)
 LOGO_SPARK=(2 3 5 4 6 7 5 7 8 6)                           # bar heights (1-8) of the little chart
 LOGO_SPARK_COLORS=(45 39 33 63 99 135 141 177 213 219)
-LOGO_TAGLINE='a cozy den for your data'
+LOGO_TAGLINE='the toolkit for technical analysts'
 LOGO_WIDTH=0
 for _l in "${LOGO_LINES[@]}"; do if ((${#_l} > LOGO_WIDTH)); then LOGO_WIDTH=${#_l}; fi; done
 unset _l
@@ -169,5 +169,5 @@ show_welcome() {
   if [[ -n $name ]]; then greeting+=", $name"; fi
   tip=${LOGO_TIPS[RANDOM % ${#LOGO_TIPS[@]}]}
   printf '  %s%s%s %s· %s%s\n' "$C_BOLD" "$greeting" "$C_OFF" "$C_DIM" "$(date '+%A %-d %B')" "$C_OFF"
-  printf '  %stip%s %s%s%s  %s%s%s\n\n' "$C_PINK" "$C_OFF" "$C_ACCENT" "${tip%%|*}" "$C_OFF" "$C_DIM" "${tip#*|}" "$C_OFF"
+  printf '  %stip%s %s%s%s  %s%s%s\n\n' "$C_PINK" "$C_OFF" "$C_ACCENT" "${tip%|*}" "$C_OFF" "$C_DIM" "${tip##*|}" "$C_OFF"
 }

@@ -1,14 +1,21 @@
 # Company settings for dataden
 
-Copy this folder into a small private repo (or a shared folder) and fill in what applies; every
-file is optional. Point dataden at it once:
+An example of every file, filled in for a made-up company. To start your own, run
+`dataden org new`: it creates the same files with everything commented out. Fill in what applies
+(every file is optional), put the folder in a small private repo, and point dataden at it once:
+
+```bash
+dataden org use https://github.example.com/team/dataden-org.git
+```
+
+or, on a new laptop, during the install:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash -s -- --org https://github.example.com/team/dataden-org.git
 ```
 
-`dataden update` fetches changes, so editing this repo updates everyone. Only point `--org` at a
-repo your team controls: its Brewfile is run by Homebrew.
+`dataden update` fetches changes, so editing the repo updates everyone; `dataden org` shows what is
+in use. Only use a repo your team controls: its Brewfile is run by Homebrew.
 
 | File | What it does |
 |---|---|

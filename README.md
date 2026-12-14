@@ -2,9 +2,10 @@
 
 [![ci](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml)
 
-A cozy den for your data: one command turns Ubuntu on WSL into a ready-to-use setup for technical analysts.
+One command turns Ubuntu on WSL into a ready-to-use workstation for technical analysts: API contracts
+(AsyncAPI, OpenAPI), Pulsar, Jira, data tools, the languages behind the services, and AI assistants.
 
-![dataden: welcome screen, spec check and spec diff](docs/screenshot.png)
+![dataden: welcome screen and dataden help](docs/screenshot.png)
 
 ## Install
 
@@ -21,7 +22,7 @@ In **Ubuntu** (takes about 10 minutes; add `-s -- --dry-run` after `bash` to pre
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
-For your team's settings (Jira site, certificates, extra tools), add `-s -- --org <git URL>`: see [docs/org-example](docs/org-example).
+Your team already has dataden settings? Add `-s -- --org <git URL>` after `bash`. See [Settings](#settings).
 
 ## What's installed
 
@@ -40,24 +41,48 @@ For your team's settings (Jira site, certificates, extra tools), add `-s -- --or
 | `dataden spec check` | Validate the AsyncAPI/OpenAPI files in this folder. |
 | `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
 | `dataden pulsar topics\|peek\|stats` | Browse Pulsar, read-only. |
-| `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
 | `dataden login` | Sign in to GitHub, Azure, Jira and Pulsar. |
 | `dataden jira [KEY-123]` | Your open Jira work items, or one of them. |
+| `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
 | `dataden share FILE` | Copy a file to your Windows Downloads. |
 | `dataden update` | Update everything. |
-| `dataden doctor` | Check that everything works. |
-| `dataden net` | Check your connections; says what to fix. |
+| `dataden doctor` | Check that everything works, connections included; says what to fix. |
 | `dataden certs` | Trust your company's certificates (behind a proxy). |
 | `dataden clean` | Free disk space (`--compact` gives it back to Windows). |
 | `dataden memory [8GB]` | Memory use, and WSL's limit. |
 | `dataden backup` | Back up your projects and settings to Documents. |
 | `dataden report` | A zip for IT, on your Desktop. |
+| `dataden org` | Your team's settings: see them, start them, use them. |
+
+`dataden help` lists everything; Tab completes commands.
+
+## Settings
+
+**Just for you:** your shell aliases go in `~/.zshrc.local` (updates never touch it). Sign-ins and
+the Pulsar connection: `dataden login`. WSL's memory limit: `dataden memory 8GB`.
+
+**For your team:** the Jira site, Pulsar URL, extra tools and VS Code extensions, AI (MCP) servers
+and company certificates, set once for everyone.
+
+```bash
+dataden org use <git URL>    # your team has settings: use them
+dataden org new              # or start them, in ~/dataden-org
+dataden org                  # see what is set, and where to change it
+```
+
+To change something, edit the file in that folder (each one explains itself) and run
+`dataden update`. Shared through a git repo, a change reaches everyone with their next update.
+An example of every file: [docs/org-example](docs/org-example).
 
 ## In action
 
 **`dataden doctor`**
 
 ![dataden doctor](docs/screenshots/doctor.png)
+
+**`dataden org`**
+
+![dataden org](docs/screenshots/org.png)
 
 **`dataden spec check`**
 
@@ -75,10 +100,6 @@ For your team's settings (Jira site, certificates, extra tools), add `-s -- --or
 
 ![dataden convert](docs/screenshots/convert.png)
 
-**`dataden net`**
-
-![dataden net](docs/screenshots/net.png)
-
 **`dataden login`**
 
 ![dataden login](docs/screenshots/login.png)
@@ -90,6 +111,5 @@ For your team's settings (Jira site, certificates, extra tools), add `-s -- --or
 ## Good to know
 
 - Keep projects in `~/…`, not on `C:`: it's much faster.
-- Your own shell settings go in `~/.zshrc.local`; updates never touch it.
 - Usage tracking is off in every tool that has it: Homebrew, GitHub CLI, Copilot, Azure CLI, Go, AsyncAPI, Claude Code, VS Code.
-- Something not working? `dataden doctor`, then `dataden net`.
+- Something not working? `dataden doctor` says what to fix; `dataden report` makes a zip for IT.
