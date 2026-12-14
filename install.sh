@@ -487,6 +487,9 @@ setup_mcp() {
   fi
   [[ -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
 
+  # Atlassian retires its v1 address on 2027-03-01.
+  mcp_move atlassian https://mcp.atlassian.com/v1/mcp "$config" "$defaults"
+
   # uvx downloads a server's packages on first start, which can outlast an AI client's start-up
   # timeout. Fetch them now (quick when cached), only for dataden's servers you still have.
   while IFS=$'\t' read -r -a server; do
@@ -504,6 +507,29 @@ setup_mcp() {
     configured=$(jq -r '.mcpServers // {} | keys | join(", ")' "$config")
     ok "MCP servers: ${configured:-none}"
   fi
+}
+
+# mcp_move NAME OLD_URL CONFIG DEFAULTS: a server still at OLD_URL, where dataden once put it, moves to
+# today's address (Copilot and Claude Code). An entry you pointed elsewhere or removed is left alone.
+mcp_move() {
+  local name=$1 old=$2 config=$3 defaults=$4 url merged moved=()
+  local at_old='.mcpServers[$n].url == $o' claude_json="$HOME/.claude.json"
+  url=$(jq -r --arg n "$name" '.mcpServers[$n].url // empty' "$defaults")
+  [[ -n $url && $url != "$old" ]] || return 0
+  if jq -e --arg n "$name" --arg o "$old" "$at_old" "$config" >/dev/null 2>&1; then
+    merged=$(jq --arg n "$name" --arg u "$url" '.mcpServers[$n].url = $u' "$config")
+    printf '%s\n' "$merged" >"$config"
+    moved+=(Copilot)
+  fi
+  if have claude && jq -e --arg n "$name" --arg o "$old" "$at_old" "$claude_json" >/dev/null 2>&1; then
+    if claude mcp remove "$name" -s user >/dev/null 2>&1 &&
+      claude mcp add-json --scope user "$name" "$(jq -c --arg n "$name" '.mcpServers[$n] | del(.tools)' "$defaults")" >/dev/null 2>&1; then
+      moved+=("Claude Code")
+    else
+      warn "Could not move $name to $url in Claude Code. By hand: claude mcp remove $name -s user, then: dataden update"
+    fi
+  fi
+  if ((${#moved[@]})); then ok "MCP server $name moved to $url ($(printf '%s\n' "${moved[@]}" | paste -sd, - | sed 's/,/ and /'); sign in again on first use)"; fi
 }
 
 step_vscode() {

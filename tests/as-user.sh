@@ -43,6 +43,14 @@ dataden doctor
 grep -q '"analyticsEnabled":"false"' ~/.asyncapi-analytics
 jq -e '.mcpServers.atlassian.url and .mcpServers.markitdown.command' ~/.copilot/mcp-config.json
 [[ $(claude mcp get markitdown) == *Connected* ]]
+# A server still at an address dataden used before follows the move, in Copilot and Claude Code.
+old_mcp=https://mcp.atlassian.com/v1/mcp new_mcp=$(jq -r '.mcpServers.atlassian.url' ~/dataden/vscode/mcp-config.json)
+jq --arg u "$old_mcp" '.mcpServers.atlassian.url = $u' ~/.copilot/mcp-config.json >/tmp/mcp.json && mv /tmp/mcp.json ~/.copilot/mcp-config.json
+claude mcp remove atlassian -s user >/dev/null
+claude mcp add-json --scope user atlassian "$(jq -nc --arg u "$old_mcp" '{type: "http", url: $u}')" >/dev/null
+./install.sh --yes >/dev/null
+[[ $(jq -r '.mcpServers.atlassian.url' ~/.copilot/mcp-config.json) == "$new_mcp" && $new_mcp != "$old_mcp" ]]
+[[ $(jq -r '.mcpServers.atlassian.url' ~/.claude.json) == "$new_mcp" ]]
 # A removed server stays removed on the next update.
 jq 'del(.mcpServers.atlassian)' ~/.copilot/mcp-config.json >/tmp/mcp.json && mv /tmp/mcp.json ~/.copilot/mcp-config.json
 ./install.sh --yes >/dev/null
