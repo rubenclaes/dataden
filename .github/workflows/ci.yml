@@ -36,6 +36,8 @@ jobs:
         run: sudo apt-get install -y -qq python3-yaml >/dev/null && /usr/bin/python3 -I lib/org-settings.py docs/org-example.yml "$(mktemp -d)/org"
       - name: dataden pulsar against a fake Pulsar admin API
         run: bash tests/pulsar-test.sh
+      - name: VS Code extensions that only run on Windows
+        run: bash tests/vscode-extensions-test.sh
 
   fresh-install:
     runs-on: ubuntu-24.04

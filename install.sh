@@ -577,19 +577,13 @@ step_vscode() {
     warn "'code' not found. Install VS Code on Windows (see README), open a new Ubuntu terminal, then run: dataden update"
     return 0
   fi
-  local installed want ext added=() failed=()
-  installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)   # VS Code not answering: try them all
-  want=$(wanted_extensions)
-  for ext in $want; do
-    if ! grep -qxF "$ext" <<<"$installed"; then
-      if run_quiet --soft "Installing extension $ext" code --install-extension "$ext" --force; then
-        added+=("$ext")
-      else
-        failed+=("$ext")
-      fi
-    fi
+  local missing ext added=() failed=()
+  missing=$(missing_extensions)
+  for ext in $missing; do
+    if install_extension "$ext"; then added+=("$ext"); else failed+=("$ext"); fi
   done
-  if ((${#added[@]})); then ok "Installed ${#added[@]} extension(s): ${added[*]}"; else ok "All VS Code extensions present"; fi
+  if ((${#added[@]})); then ok "Installed ${#added[@]} extension(s): ${added[*]}"; fi
+  if [[ -z $missing ]]; then ok "All VS Code extensions present"; fi
   if ((${#failed[@]})); then warn "Could not install: ${failed[*]} (retry with: dataden update)"; fi
 
   # Machine settings apply only to this WSL distro; the user's own keys win.
