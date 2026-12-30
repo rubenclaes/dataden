@@ -42,7 +42,9 @@ dataden doctor
 # AsyncAPI tracking is off and the MCP servers are configured for Copilot and Claude Code.
 grep -q '"analyticsEnabled":"false"' ~/.asyncapi-analytics
 jq -e '.mcpServers.atlassian.url and .mcpServers.markitdown.command' ~/.copilot/mcp-config.json
-[[ $(claude mcp get markitdown) == *Connected* ]]
+# Registered in Claude Code with the right command. It no longer reports "Connected" in a folder that isn't
+# trusted yet; whether the server answers is tested below, by talking to it.
+[[ $(claude mcp get markitdown) == *"User config"*"/uvx"*markitdown-mcp* ]]
 # A server still at an address dataden used before follows the move, in Copilot and Claude Code.
 old_mcp=https://mcp.atlassian.com/v1/mcp new_mcp=$(jq -r '.mcpServers.atlassian.url' ~/dataden/vscode/mcp-config.json)
 jq --arg u "$old_mcp" '.mcpServers.atlassian.url = $u' ~/.copilot/mcp-config.json >/tmp/mcp.json && mv /tmp/mcp.json ~/.copilot/mcp-config.json

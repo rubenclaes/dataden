@@ -1,4 +1,4 @@
-# VS Code extensions installed into WSL.
+# VS Code extensions installed into WSL, or on Windows for the few that only run there.
 
 # API contracts
 asyncapi.asyncapi-preview      # preview AsyncAPI specs (channels, messages, schemas)

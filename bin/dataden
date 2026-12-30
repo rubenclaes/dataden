@@ -245,12 +245,6 @@ cmd_doctor() {
   return 0
 }
 
-missing_extensions() {
-  comm -23 \
-    <(wanted_extensions) \
-    <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)
-}
-
 nerd_font_installed() {
   local win
   win=$(windows_home)

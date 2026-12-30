@@ -331,7 +331,14 @@ step_brew() {
 brew_bundle() {
   local file=$1 installed upgraded total
   total=$(grep -cE '^(brew|cask) ' "$file" || true)
-  run_quiet "Checking $total tools from $(basename "$file") (installs new ones, upgrades outdated ones)" brew bundle --file "$file"
+  # A slow or shaky connection can break off large downloads. Try once more, gently: two downloads at a
+  # time over HTTP/1.1. What was already downloaded is kept, so only the rest is fetched.
+  if ! run_quiet --soft "Checking $total tools from $(basename "$file") (installs new ones, upgrades outdated ones)" \
+    brew bundle --file "$file"; then
+    warn "Not every tool could be installed; trying the rest again, more slowly"
+    run_quiet "Installing the remaining tools" env HOMEBREW_DOWNLOAD_CONCURRENCY=2 \
+      HOMEBREW_CURLRC="${HOMEBREW_CURLRC:-$DATADEN_HOME/packages/curlrc-retry}" brew bundle --file "$file"
+  fi
   installed=$(sed -n 's/^Installing \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
   upgraded=$(sed -n 's/^Upgrading \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
   [[ -z $installed ]] || ok "Installed: $installed"
@@ -570,19 +577,13 @@ step_vscode() {
     warn "'code' not found. Install VS Code on Windows (see README), open a new Ubuntu terminal, then run: dataden update"
     return 0
   fi
-  local installed want ext added=() failed=()
-  installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)   # VS Code not answering: try them all
-  want=$(wanted_extensions)
-  for ext in $want; do
-    if ! grep -qxF "$ext" <<<"$installed"; then
-      if run_quiet --soft "Installing extension $ext" code --install-extension "$ext" --force; then
-        added+=("$ext")
-      else
-        failed+=("$ext")
-      fi
-    fi
+  local missing ext added=() failed=()
+  missing=$(missing_extensions)
+  for ext in $missing; do
+    if install_extension "$ext"; then added+=("$ext"); else failed+=("$ext"); fi
   done
-  if ((${#added[@]})); then ok "Installed ${#added[@]} extension(s): ${added[*]}"; else ok "All VS Code extensions present"; fi
+  if ((${#added[@]})); then ok "Installed ${#added[@]} extension(s): ${added[*]}"; fi
+  if [[ -z $missing ]]; then ok "All VS Code extensions present"; fi
   if ((${#failed[@]})); then warn "Could not install: ${failed[*]} (retry with: dataden update)"; fi
 
   # Machine settings apply only to this WSL distro; the user's own keys win.

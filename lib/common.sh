@@ -124,6 +124,38 @@ wanted_extensions() {
     sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u
 }
 
+# The wanted extensions that aren't installed yet, one per line. Some only run in VS Code's window on
+# Windows, not in WSL (extensionKind "ui", or browser code only): those count when they're installed there.
+missing_extensions() {
+  local installed ext win_dir dir
+  installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)   # VS Code not answering: all of them
+  win_dir="$(windows_home)/.vscode/extensions"
+  for ext in $(wanted_extensions); do
+    if grep -qxF "$ext" <<<"$installed"; then continue; fi
+    dir=''
+    if [[ -f $win_dir/extensions.json ]]; then
+      dir=$(jq -r --arg id "$ext" 'map(select(.identifier.id | ascii_downcase == $id))[0].relativeLocation // empty' \
+        "$win_dir/extensions.json" 2>/dev/null || true)
+    fi
+    if [[ -n $dir ]] && jq -e '([.extensionKind] | flatten) == ["ui"] or (.browser and (.main | not))' "$win_dir/$dir/package.json" >/dev/null 2>&1; then continue; fi
+    printf '%s\n' "$ext"
+  done
+}
+
+# install_extension ID: in WSL, or on Windows when VS Code says it can't run in WSL. In that case
+# `code` still exits with 0, so its message is what counts.
+install_extension() {
+  run_quiet --soft "Installing extension $1" code --install-extension "$1" --force || return 1
+  grep -q 'declared to not run in this setup' "$LAST_OUTPUT" || return 0
+  have powershell.exe || return 1
+  # code.cmd by its full path: plain `code` can be Code.exe, which opens a window instead.
+  # shellcheck disable=SC2016  # PowerShell variables
+  local cmd='$c = Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\bin\code.cmd"
+    if (-not (Test-Path $c)) { $c = (Get-Command code.cmd -ErrorAction Stop).Source }
+    & $c --install-extension '"$1"' --force; exit $LASTEXITCODE'
+  run_quiet --soft "Installing extension $1 on Windows" powershell.exe -NoProfile -Command "$cmd"
+}
+
 LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/install.log"
 LAST_OUTPUT=""   # temp file holding the output of the last run_quiet command
 
