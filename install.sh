@@ -331,7 +331,14 @@ step_brew() {
 brew_bundle() {
   local file=$1 installed upgraded total
   total=$(grep -cE '^(brew|cask) ' "$file" || true)
-  run_quiet "Checking $total tools from $(basename "$file") (installs new ones, upgrades outdated ones)" brew bundle --file "$file"
+  # A slow or shaky connection can break off large downloads. Try once more, gently: two downloads at a
+  # time over HTTP/1.1. What was already downloaded is kept, so only the rest is fetched.
+  if ! run_quiet --soft "Checking $total tools from $(basename "$file") (installs new ones, upgrades outdated ones)" \
+    brew bundle --file "$file"; then
+    warn "Not every tool could be installed; trying the rest again, more slowly"
+    run_quiet "Installing the remaining tools" env HOMEBREW_DOWNLOAD_CONCURRENCY=2 \
+      HOMEBREW_CURLRC="${HOMEBREW_CURLRC:-$DATADEN_HOME/packages/curlrc-retry}" brew bundle --file "$file"
+  fi
   installed=$(sed -n 's/^Installing \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
   upgraded=$(sed -n 's/^Upgrading \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
   [[ -z $installed ]] || ok "Installed: $installed"
