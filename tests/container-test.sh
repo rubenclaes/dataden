@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside a clean ubuntu:24.04 container (as root) to prove a fresh install works.
-# Used by .github/workflows/ci.yml:  docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
+# Used by .github/workflows/fresh-install.yml:  docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
 set -euxo pipefail
 
 apt-get update -qq

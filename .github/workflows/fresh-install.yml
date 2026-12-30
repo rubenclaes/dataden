@@ -1,0 +1,47 @@
+# A full install on a clean Ubuntu, then every command. Takes 4 to 7 minutes, so it only runs weekly and
+# when the installer or the package lists change. By hand: gh workflow run fresh-install
+name: fresh-install
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - install.sh
+      - bootstrap.sh
+      - lib/common.sh
+      - packages/**
+      - tests/as-user.sh
+      - tests/container-test.sh
+      - .github/workflows/fresh-install.yml
+  pull_request:
+    paths:
+      - install.sh
+      - bootstrap.sh
+      - lib/common.sh
+      - packages/**
+      - tests/as-user.sh
+      - tests/container-test.sh
+      - .github/workflows/fresh-install.yml
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catch upstream breakage (Homebrew, Microsoft repos) before a colleague does
+
+# The token can only read the repo: no job here writes anything back to GitHub.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run it replaces.
+concurrency:
+  group: fresh-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install via bootstrap.sh on a clean Ubuntu 24.04 container, then re-run
+        run: docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
